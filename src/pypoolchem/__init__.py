@@ -18,13 +18,13 @@ Example:
     >>> print(f"CSI: {csi:.2f}")
 """
 
-from pypoolchem.chemistry.csi import calculate_csi
+from pypoolchem.chemistry.csi import calculate_csi, interpret_csi
 from pypoolchem.chemistry.factors import (
     calculate_carbonate_alkalinity,
     calculate_ionic_strength,
     calculate_temperature_factor,
 )
-from pypoolchem.chemistry.lsi import calculate_lsi
+from pypoolchem.chemistry.lsi import calculate_lsi, interpret_lsi
 from pypoolchem.config import (
     PyPoolChemConfig,
     get_config,
@@ -64,7 +64,7 @@ from pypoolchem.utils.conversions import (
 )
 from pypoolchem.utils.volume import PoolShape, calculate_pool_volume
 
-__version__ = "0.1.1"
+__version__ = "0.2.0"
 
 __all__ = [
     # Version
@@ -95,6 +95,8 @@ __all__ = [
     "calculate_ionic_strength",
     "calculate_lsi",
     "calculate_temperature_factor",
+    "interpret_csi",
+    "interpret_lsi",
     # Dosing calculations
     "calculate_alkalinity_dose",
     "calculate_borate_dose",

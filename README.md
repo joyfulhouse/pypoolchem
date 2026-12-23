@@ -32,7 +32,6 @@ adding a chemical will change your water before you add it.
   and spas.
 - **Pool Volume**: Calculate pool volume from dimensions for rectangular, oval,
   round, kidney, and freeform shapes.
-- **Fully Configurable**: Customize all formula constants and parameters.
 - **Type Safe**: Full type hints with mypy strict-mode compliance and immutable
   frozen models for thread safety.
 
@@ -73,7 +72,7 @@ water = WaterChemistry(
 csi = calculate_csi(water)
 print(f"CSI: {csi:.2f}")
 print(interpret_csi(csi))
-# CSI: -0.12
+# CSI: -0.06
 # Balanced (ideal)
 
 # Calculate chlorine dose
@@ -84,7 +83,7 @@ result = calculate_chlorine_dose(
     chemical_type=ChemicalType.BLEACH_12_5,
 )
 print(f"Add {result.amount:.1f} {result.unit} of {result.chemical.name}")
-# Add 36.0 fl_oz of Bleach 12.5%
+# Add 46.0 fl_oz of Bleach 12.5%
 ```
 
 ## Usage
@@ -97,7 +96,6 @@ each feature. Key workflows:
 - **Effect predictions** — simulate chemistry changes before adding a chemical
 - **FC/CYA relationships** — minimum, target, and shock FC levels
 - **Pool volume** — volume from dimensions for five pool shapes
-- **Configuration** — customize formula constants globally
 
 ## API Reference
 

@@ -114,7 +114,6 @@ from pypoolchem import PoolSurface
 
 PoolSurface.PLASTER     # Traditional plaster
 PoolSurface.PEBBLE      # Pebble/aggregate finish
-PoolSurface.TILE        # Tile surface
 PoolSurface.FIBERGLASS  # Fiberglass shell
 PoolSurface.VINYL       # Vinyl liner
 ```
@@ -223,7 +222,7 @@ from pypoolchem.dosing.chemicals import get_chemical
 chemical = get_chemical(ChemicalType.BLEACH_12_5)
 
 chemical.name           # "Bleach 12.5%"
-chemical.multiplier     # 1250.0
+chemical.multiplier     # 977.9...
 chemical.unit           # "fl_oz"
 chemical.affects        # "free_chlorine"
 chemical.secondary_effects  # {} (none for bleach)
@@ -248,7 +247,7 @@ result = calculate_chlorine_dose(
 )
 
 result.chemical        # Chemical object
-result.amount          # 36.0
+result.amount          # 46.0
 result.unit            # "fl_oz"
 result.amount_volume   # Volume equivalent (if applicable)
 result.volume_unit     # "cups" (if applicable)

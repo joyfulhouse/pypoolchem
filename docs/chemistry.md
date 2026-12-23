@@ -93,7 +93,7 @@ lsi = calculate_lsi(water)
 print(f"LSI: {lsi:.2f}")
 
 interpretation = interpret_lsi(lsi)
-print(interpretation)  # "Green - Ideal (perfectly balanced)"
+print(interpretation)  # "Yellow - Acceptable (close to balanced)"
 ```
 
 #### LSI Formula
@@ -104,7 +104,7 @@ LSI = pH + TF + CF + AF - 12.1
 
 Where:
 - `TF` = Temperature Factor (from lookup table)
-- `CF` = Calcium Factor = log10(CH)
+- `CF` = Calcium Factor = log10(CH) - 0.4 (converts hardness as CaCO3 to calcium)
 - `AF` = Alkalinity Factor = log10(Carbonate Alkalinity)
 
 #### LSI Interpretation
@@ -126,7 +126,7 @@ Where:
 | Ionic strength correction | Yes | No |
 | Best for | Pools with CYA/salt/borates | Simple pools without additives |
 
-**Recommendation:** Use CSI for most modern pools, especially SWG pools. Use LSI for simple pools without stabilizer or salt.
+**Recommendation:** Use CSI for most modern pools, especially SWG pools. Use LSI for simple pools without stabilizer or salt. This LSI always uses the constant for about 1000 ppm TDS, so it reads up to about 0.25 too high in salt water pools.
 
 ## Factor Calculations
 
@@ -146,7 +146,7 @@ carb_alk = calculate_carbonate_alkalinity(
     borates=30,
 )
 print(f"Carbonate Alkalinity: {carb_alk:.1f} ppm")
-# Carbonate Alkalinity: 72.3 ppm
+# Carbonate Alkalinity: 60.7 ppm
 ```
 
 #### Formula
@@ -169,7 +169,7 @@ ionic = calculate_ionic_strength(
     salt=3200,
 )
 print(f"Ionic Strength: {ionic:.4f}")
-# Ionic Strength: 0.0545
+# Ionic Strength: 0.0594
 ```
 
 #### Formula

@@ -118,10 +118,11 @@ exception hierarchy is required.
 
 ### Global Configuration
 
-Override formula constants for specialized use cases:
+Formula constants can be stored in a global configuration. **Known issue:** the calculation functions
+do not read it yet, so changing it does not change any result.
 
 ```python
-from pypoolchem import get_config, update_config, reset_config
+from pypoolchem import update_config, reset_config
 
 update_config(lsi_constant=12.14)
 # ... calculations ...

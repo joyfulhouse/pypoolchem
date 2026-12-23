@@ -4,8 +4,33 @@ Given a chemical addition, calculate the expected change in water chemistry.
 This allows users to see what will happen before actually adding chemicals.
 """
 
-from pypoolchem.dosing.chemicals import ChemicalType, get_chemical
+from pypoolchem.chemistry.factors import calculate_ph_buffer_factor
+from pypoolchem.dosing.chemicals import ACID_TYPES, ChemicalType, get_chemical
 from pypoolchem.models.water import WaterChemistry
+
+# Total alkalinity is defined by titrating with acid to about this pH
+_TA_ENDPOINT_PH = 4.5
+_PH_STEPS = 100
+
+
+def _predict_ph(ph: float, demand: float, total_alkalinity: float, borates: float) -> float:
+    """Predict pH after an acid or base addition.
+
+    This is the inverse of the pH dosing formula. The buffering changes with pH, so the
+    addition is applied in small steps.
+
+    Args:
+        ph: Current pH.
+        demand: (oz / gallons) * pH multiplier. Negative for acids.
+        total_alkalinity: Total alkalinity in ppm before the addition.
+        borates: Borate level in ppm before the addition.
+
+    Returns:
+        Predicted pH.
+    """
+    for _ in range(_PH_STEPS):
+        ph += demand / _PH_STEPS / calculate_ph_buffer_factor(ph, total_alkalinity, borates)
+    return ph
 
 
 def predict_effect(
@@ -22,10 +47,13 @@ def predict_effect(
     Formula for each effect:
         new_value = current_value + (amount_oz / pool_gallons) * multiplier
 
+    pH also depends on how strongly the water is buffered, so it uses the inverse of the
+    pH dosing formula instead. It is an estimate for normal pool pH (about 6.8-8.2).
+
     Args:
         water: Current water chemistry.
         chemical_type: Type of chemical to add.
-        amount_oz: Amount of chemical in ounces.
+        amount_oz: Amount of chemical in ounces (fluid ounces for liquids).
         pool_gallons: Pool volume in US gallons.
 
     Returns:
@@ -54,14 +82,15 @@ def predict_effect(
 
     # Calculate effect multiplier
     effect_factor = amount_oz / pool_gallons
+    ph_multiplier = 0.0
 
     # Apply primary effect
     match chemical.affects:
         case "free_chlorine":
             new_fc += effect_factor * chemical.multiplier
         case "ph":
-            # pH effects are more complex - simplified linear approximation
-            new_ph += effect_factor * chemical.multiplier / 100
+            sign = -1 if chemical_type in ACID_TYPES else 1
+            ph_multiplier += sign * chemical.multiplier
         case "total_alkalinity":
             new_ta += effect_factor * chemical.multiplier
         case "calcium_hardness":
@@ -79,7 +108,7 @@ def predict_effect(
             case "free_chlorine":
                 new_fc += effect_factor * multiplier
             case "ph":
-                new_ph += effect_factor * multiplier / 100
+                ph_multiplier += multiplier
             case "total_alkalinity":
                 # Negative multiplier means it lowers TA
                 new_ta += effect_factor * multiplier
@@ -91,6 +120,14 @@ def predict_effect(
                 new_salt += effect_factor * multiplier
             case "borates":
                 new_borates += effect_factor * multiplier
+
+    if ph_multiplier:
+        new_ph = _predict_ph(
+            water.ph, effect_factor * ph_multiplier, water.total_alkalinity, water.borates
+        )
+    if new_ta <= 0 < water.total_alkalinity:
+        # The acid used up all the alkalinity, which by definition means pH is this low
+        new_ph = min(new_ph, _TA_ENDPOINT_PH)
 
     # Clamp values to reasonable ranges
     new_fc = max(0, new_fc)

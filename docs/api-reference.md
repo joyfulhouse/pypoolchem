@@ -57,7 +57,6 @@ class PoolType(StrEnum):
 class PoolSurface(StrEnum):
     PLASTER = "plaster"
     PEBBLE = "pebble"
-    TILE = "tile"
     FIBERGLASS = "fiberglass"
     VINYL = "vinyl"
 ```
@@ -132,7 +131,7 @@ class Chemical(BaseModel, frozen=True):
     name: str
     multiplier: float                        # Dosing multiplier
     unit: str = "oz"                         # Unit of measurement
-    volume_factor: float | None = None       # Weight to volume conversion
+    volume_factor: float | None = None       # US fl oz by volume per oz of weight
     affects: str                             # Primary parameter affected
     secondary_effects: dict[str, float] = {} # Secondary effects
 ```
@@ -146,7 +145,7 @@ class DosingResult(BaseModel, frozen=True):
     chemical: Chemical
     amount: float                            # Amount to add
     unit: str                                # Unit of measurement
-    amount_volume: float | None = None       # Volume equivalent
+    amount_volume: float | None = None       # Volume equivalent in cups
     volume_unit: str | None = None           # Volume unit
     notes: str | None = None                 # Additional information
 ```
@@ -337,7 +336,7 @@ def calculate_ph_dose(
     target_ph: float,
     pool_gallons: float,
     total_alkalinity: float,
-    temperature_f: float = 80,
+    temperature_f: float = 80,  # accepted but has no effect
     borates: float = 0,
     *,
     raise_ph: bool | None = None,

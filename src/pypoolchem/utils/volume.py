@@ -1,5 +1,6 @@
 """Pool volume calculation utilities."""
 
+import math
 from enum import StrEnum
 
 from pypoolchem.chemistry.constants import CUBIC_FEET_TO_GALLONS
@@ -32,7 +33,7 @@ def calculate_pool_volume(
     Formulas:
         Rectangular: length * width * depth * 7.48052
         Oval: (length * width - 0.214602 * width^2) * depth * 7.48052
-        Round: diameter^2 * depth * 7.48052 (using length as diameter)
+        Round: pi/4 * diameter^2 * depth * 7.48052 (using length as diameter)
         Kidney: length * width * depth * 7.48052 * 0.75 (approximate)
         Freeform: length * width * depth * 7.48052 * 0.85 (approximate)
 
@@ -51,7 +52,7 @@ def calculate_pool_volume(
         >>> calculate_pool_volume(PoolShape.RECTANGULAR, 30, 15, 5)
         16819.17
         >>> calculate_pool_volume(PoolShape.ROUND, 18, 18, 4)
-        9681.55...
+        7614.2...
     """
     # Calculate average depth if shallow and deep provided
     if shallow_depth_ft is not None and deep_depth_ft is not None:
@@ -65,9 +66,7 @@ def calculate_pool_volume(
             cubic_feet = (length_ft * width_ft - 0.214602 * width_ft * width_ft) * avg_depth_ft
         case PoolShape.ROUND:
             # For round pools, length is the diameter, width is ignored
-            # Simplified formula used by PoolMath: diameter^2 * depth
-            # More accurate would be: pi/4 * diameter^2 * depth
-            cubic_feet = length_ft * length_ft * avg_depth_ft
+            cubic_feet = math.pi / 4 * length_ft * length_ft * avg_depth_ft
         case PoolShape.KIDNEY:
             # Kidney pools are approximately 75% of rectangular area
             cubic_feet = length_ft * width_ft * avg_depth_ft * 0.75

@@ -32,9 +32,9 @@ print(f"pH: {water.ph} -> {new_water.ph}")
 
 Output:
 ```
-FC: 2.0 -> 2.8
-CYA: 50.0 -> 50.5
-pH: 7.5 -> 7.48
+FC: 2.0 -> 5.7
+CYA: 50.0 -> 52.0
+pH: 7.5 -> 7.3
 ```
 
 ## How It Works
@@ -44,6 +44,10 @@ The prediction uses each chemical's effect multipliers:
 ```
 new_value = current_value + (amount_oz / pool_gallons) * multiplier
 ```
+
+pH is different because it depends on how strongly the water is buffered. It uses the inverse of the pH
+dosing formula, so a recommended dose is predicted to land close to the target pH. For big changes it
+lands short, because the dosing formula uses the buffering at the midpoint pH. Retest and dose again.
 
 For chemicals with secondary effects (like trichlor which raises CYA while adding chlorine), all effects are calculated.
 
@@ -154,11 +158,11 @@ for chemical_type in options:
 
 | Chemical | Primary | Secondary Effects |
 |----------|---------|-------------------|
-| Bleach (all %) | +FC | None |
+| Bleach (all %) | +FC | +Salt |
 | Trichlor | +FC | +CYA, -pH |
 | Dichlor | +FC | +CYA, -pH |
-| Cal-Hypo | +FC | +CH |
-| Lithium Hypo | +FC | None |
+| Cal-Hypo | +FC | +CH, +Salt |
+| Lithium Hypo | +FC | +Salt |
 | Chlorine Gas | +FC | -pH |
 
 ### pH Adjusters
@@ -168,7 +172,7 @@ for chemical_type in options:
 | Muriatic Acid | -pH | -TA |
 | Dry Acid | -pH | -TA |
 | Soda Ash | +pH | +TA |
-| Borax | +pH | +Borates |
+| Borax | +pH | +Borates, +TA |
 
 ### Other Chemicals
 
@@ -178,14 +182,13 @@ for chemical_type in options:
 | Calcium Chloride | +CH | None |
 | CYA (Granular/Liquid) | +CYA | Slight -pH |
 | Pool Salt | +Salt | None |
-| Boric Acid | +Borates | None* |
-| Borax (for borates) | +Borates | +pH |
-
-*Boric acid requires acid to neutralize
+| Boric Acid | +Borates | Slight -pH |
+| Borax (for borates) | +Borates | +pH, +TA |
+| Sodium Tetraborate | +Borates | +pH, +TA |
 
 ## Limitations
 
-1. **Simplified pH model** - pH effects are linearized approximations. Actual pH changes depend on complex buffering interactions.
+1. **Simplified pH model** - pH effects are estimates for normal pool water (pH about 6.8 to 8.2). Actual changes also depend on CO2 loss and other buffers. Don't use them to judge large overdoses.
 
 2. **No time factor** - Predictions assume instantaneous mixing. Real pools take time to circulate.
 

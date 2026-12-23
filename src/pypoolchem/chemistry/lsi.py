@@ -9,7 +9,7 @@ Formula:
 Where:
     pH = measured pH value
     TF = Temperature Factor (from lookup table)
-    CF = Calcium Factor = log10(CH as CaCO3)
+    CF = Calcium Factor = log10(CH as CaCO3) - 0.4
     AF = Alkalinity Factor = log10(Carbonate Alkalinity)
 
 LSI Interpretation:
@@ -25,7 +25,10 @@ from pypoolchem.chemistry.constants import (
     LSI_CONSTANT,
     get_cya_correction_factor,
 )
-from pypoolchem.chemistry.factors import calculate_temperature_factor
+from pypoolchem.chemistry.factors import (
+    calculate_calcium_factor,
+    calculate_temperature_factor,
+)
 from pypoolchem.exceptions import CalculationError
 from pypoolchem.models.water import WaterChemistry
 
@@ -109,7 +112,7 @@ def calculate_lsi(
 
     # Calculate factors
     tf = calculate_temperature_factor(temperature_f)  # Temperature factor
-    cf = math.log10(calcium_hardness)  # Calcium factor
+    cf = calculate_calcium_factor(calcium_hardness)  # Calcium factor
     af = math.log10(carbonate_alk)  # Alkalinity factor
 
     # Calculate LSI

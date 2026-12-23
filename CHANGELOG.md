@@ -7,6 +7,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-23
+
+**Upgrade recommended for everyone.** Version 0.1.x returned wrong amounts for several
+chemicals. The formulas now match the [PoolMath web calculator](https://www.troublefreepool.com/calc.html)
+they were based on, and were checked separately against basic chemistry. Expect most acid, soda ash,
+borax and chlorine doses to change. Always retest your water before and after adding chemicals.
+
+### Fixed
+
+- **pH doses were about 60 times too small.** The formula used water temperature where it needs pH.
+  Lowering 15,000 gallons from pH 7.8 to 7.5 at TA 80 now gives 11.9 fl oz of 31.45% muriatic acid
+  instead of 0.2 fl oz. `temperature_f` is still accepted but has no effect.
+- **Acid was suggested when pH was already too low.** If the chosen chemical would move pH away from
+  the target, the dose is now 0 with a note explaining why.
+- **Liquid chlorine doses were 18-22% too small.** 12.5% chlorine now gives 46.0 fl oz instead of 36.0
+  to raise 15,000 gallons by 3 ppm.
+- **Cal-hypo 65% and 73% doses were 11% too small.**
+- **Boric acid no longer asks for muriatic acid**, which it doesn't need. Borax and tetraborate, which do
+  need it, now show the right amount.
+- **Volumes in cups were 8 times too large** because fluid ounces were labelled as cups. The conversions
+  for borax, boric acid and tetraborate were also mixed up. Trichlor no longer has a volume.
+- **pH predictions were wrong.** `predict_effect` showed acid raising pH, and all pH changes were about
+  100 times too small. Predictions now use the same formula as the dosing functions. Salt, calcium and alkalinity side
+  effects were also corrected for several chemicals.
+- **LSI was 0.4 too high**, so corrosive water could look balanced. The calcium factor is now
+  `log10(CH) - 0.4`, as in published LSI tables. CSI was not affected.
+- **Round pool volume was 27% too large**, which made every dose based on it too large.
+- 20% muriatic acid was labelled 22° Baumé. That is 34.6% acid, which now has the label.
+- `calculate_water_replacement` now raises `CalculationError` when the fill water is above the target,
+  instead of returning more than 100%.
+- `calculate_ph_dose` now raises `CalculationError` for chemicals that don't adjust pH.
+
+### Added
+
+- `interpret_csi` and `interpret_lsi` can be imported from `pypoolchem`, as the README shows.
+
 ## [0.1.1] - 2025-12-02
 
 ### Changed
@@ -59,6 +95,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - PEP 561 py.typed marker for type checker support
 - Comprehensive documentation
 
-[Unreleased]: https://github.com/joyfulhouse/pypoolchem/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/joyfulhouse/pypoolchem/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/joyfulhouse/pypoolchem/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/joyfulhouse/pypoolchem/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/joyfulhouse/pypoolchem/releases/tag/v0.1.0

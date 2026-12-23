@@ -8,7 +8,6 @@
 - **Chemical Dosing**: Calculate precise doses for chlorine, pH adjusters, alkalinity, calcium, stabilizer, salt, and borates
 - **Effect Predictions**: Predict how adding chemicals will affect water chemistry before you add them
 - **Target Ranges**: Pre-configured target ranges for traditional pools, salt water generator (SWG) pools, and spas
-- **Fully Configurable**: Customize all formula constants and parameters
 - **Type Safe**: Full type hints with mypy strict mode compliance
 - **Async Compatible**: Pure functions suitable for async applications
 
@@ -34,7 +33,7 @@ water = WaterChemistry(
 
 # Calculate water balance
 csi = calculate_csi(water)
-print(f"CSI: {csi:.2f}")  # CSI: -0.12 (balanced)
+print(f"CSI: {csi:.2f}")  # CSI: -0.06 (balanced)
 
 # Calculate chlorine dose
 result = calculate_chlorine_dose(
@@ -44,7 +43,7 @@ result = calculate_chlorine_dose(
     chemical_type=ChemicalType.BLEACH_12_5,
 )
 print(f"Add {result.amount:.1f} {result.unit} of {result.chemical.name}")
-# Add 36.0 fl_oz of Bleach 12.5%
+# Add 46.0 fl_oz of Bleach 12.5%
 ```
 
 ## Installation
