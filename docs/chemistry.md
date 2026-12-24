@@ -236,7 +236,7 @@ The recommended FC range for normal operation:
 from pypoolchem.chemistry.fc_cya import calculate_target_fc
 
 low, high = calculate_target_fc(cyanuric_acid=50, is_swg=False)
-print(f"Target FC: {low} - {high} ppm")  # 6 - 8 ppm
+print(f"Target FC: {low} - {high} ppm")  # 7 - 8 ppm
 ```
 
 ### Shock FC (SLAM Level)

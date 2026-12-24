@@ -110,9 +110,13 @@ volume = calculate_pool_volume(
 
 ## Error Handling
 
-pypoolchem raises standard Python exceptions for invalid inputs. Pydantic
-validation errors are raised for invalid `WaterChemistry` fields. No custom
-exception hierarchy is required.
+All library errors are subclasses of `pypoolchem.PyPoolChemError`:
+
+- `ValidationError`: a reading, target, amount or volume is negative, NaN or infinite.
+- `CalculationError`: a calculation is impossible, such as CSI with zero calcium.
+
+Creating a `WaterChemistry` with an invalid field raises `pydantic.ValidationError`, which is a
+different class from `pypoolchem.ValidationError`.
 
 ## Advanced
 

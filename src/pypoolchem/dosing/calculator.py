@@ -8,8 +8,6 @@ Base formula for most chemicals:
 pH adjustment is more complex and depends on the pH itself, TA, and borates.
 """
 
-import math
-
 from pydantic import BaseModel, Field
 
 from pypoolchem.chemistry.constants import FL_OZ_PER_CUP
@@ -21,7 +19,8 @@ from pypoolchem.dosing.chemicals import (
     ChemicalType,
     get_chemical,
 )
-from pypoolchem.exceptions import CalculationError, ValidationError
+from pypoolchem.exceptions import CalculationError
+from pypoolchem.utils.validators import validate_inputs
 
 # Below this TA the pH dose formula tends to overshoot (lowest TA minimum in the target ranges)
 _LOW_TA = 50
@@ -48,23 +47,6 @@ class DosingResult(BaseModel, frozen=True):
     )
     volume_unit: str | None = Field(default=None, description="Volume unit")
     notes: str | None = Field(default=None, description="Additional notes")
-
-
-def _validate_inputs(pool_gallons: float, **values: float) -> None:
-    """Reject readings that can't be real, so they never turn into a dose.
-
-    Args:
-        pool_gallons: Pool volume in US gallons. Must be above 0.
-        **values: Readings and targets by name. Must be finite and not negative.
-
-    Raises:
-        ValidationError: If a value is out of range.
-    """
-    if not math.isfinite(pool_gallons) or pool_gallons <= 0:
-        raise ValidationError(f"pool_gallons must be greater than 0, got {pool_gallons}")
-    for name, value in values.items():
-        if not math.isfinite(value) or value < 0:
-            raise ValidationError(f"{name} must be 0 or greater, got {value}")
 
 
 def _volume_in_cups(chemical: Chemical, amount: float) -> tuple[float | None, str | None]:
@@ -107,7 +89,7 @@ def calculate_chlorine_dose(
         >>> print(f"Add {result.amount:.1f} {result.unit}")
     """
     chemical = get_chemical(chemical_type)
-    _validate_inputs(pool_gallons, current_fc=current_fc, target_fc=target_fc)
+    validate_inputs(pool_gallons, current_fc=current_fc, target_fc=target_fc)
     fc_change = target_fc - current_fc
 
     if fc_change <= 0:
@@ -170,7 +152,7 @@ def calculate_ph_dose(
         >>> result = calculate_ph_dose(7.8, 7.5, 15000, 80)
         >>> print(f"Add {result.amount:.1f} {result.unit} of {result.chemical.name}")
     """
-    _validate_inputs(
+    validate_inputs(
         pool_gallons,
         current_ph=current_ph,
         target_ph=target_ph,
@@ -267,7 +249,7 @@ def calculate_alkalinity_dose(
         >>> print(f"Add {result.amount:.1f} {result.unit}")
     """
     chemical = get_chemical(chemical_type)
-    _validate_inputs(pool_gallons, current_ta=current_ta, target_ta=target_ta)
+    validate_inputs(pool_gallons, current_ta=current_ta, target_ta=target_ta)
     ta_change = target_ta - current_ta
 
     if ta_change <= 0:
@@ -316,7 +298,7 @@ def calculate_calcium_dose(
         >>> print(f"Add {result.amount:.1f} {result.unit}")
     """
     chemical = get_chemical(chemical_type)
-    _validate_inputs(pool_gallons, current_ch=current_ch, target_ch=target_ch)
+    validate_inputs(pool_gallons, current_ch=current_ch, target_ch=target_ch)
     ch_change = target_ch - current_ch
 
     if ch_change <= 0:
@@ -365,7 +347,7 @@ def calculate_cya_dose(
         >>> print(f"Add {result.amount:.1f} {result.unit}")
     """
     chemical = get_chemical(chemical_type)
-    _validate_inputs(pool_gallons, current_cya=current_cya, target_cya=target_cya)
+    validate_inputs(pool_gallons, current_cya=current_cya, target_cya=target_cya)
     cya_change = target_cya - current_cya
 
     if cya_change <= 0:
@@ -412,7 +394,7 @@ def calculate_salt_dose(
         >>> print(f"Add {result.amount:.1f} {result.unit}")
     """
     chemical = get_chemical(ChemicalType.POOL_SALT)
-    _validate_inputs(pool_gallons, current_salt=current_salt, target_salt=target_salt)
+    validate_inputs(pool_gallons, current_salt=current_salt, target_salt=target_salt)
     salt_change = target_salt - current_salt
 
     if salt_change <= 0:
@@ -462,7 +444,7 @@ def calculate_borate_dose(
         >>> print(f"Add {result.amount:.1f} {result.unit}")
     """
     chemical = get_chemical(chemical_type)
-    _validate_inputs(pool_gallons, current_borates=current_borates, target_borates=target_borates)
+    validate_inputs(pool_gallons, current_borates=current_borates, target_borates=target_borates)
     borate_change = target_borates - current_borates
 
     if borate_change <= 0:

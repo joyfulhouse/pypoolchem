@@ -354,6 +354,8 @@ class TestPredictions:
             ([BORAX_ACID, BORAX], 7.51),
             ([(ChemicalType.SODA_ASH, 50)], 8.99),
             ([(ACID, 300)], 4.8),
+            ([(ACID, 400), (ChemicalType.SODA_ASH, 200)], 6.35),
+            ([(ChemicalType.SODA_ASH, 200), (ACID, 400)], 6.35),
         ],
     )
     def test_matches_equilibrium(self, additions, expected):
@@ -366,6 +368,57 @@ class TestPredictions:
         additions = [self.BORAX, self.BORAX_ACID]
         after = predict_multiple_effects(make_water(), additions, GALLONS)
         assert after.ph == pytest.approx(7.5, abs=0.1)
+
+    @pytest.mark.parametrize("ta", [60, 80, 100])
+    @pytest.mark.parametrize("borates", [30, 50])
+    def test_borax_and_acid_in_any_order(self, borates, ta):
+        """Borax and its acid cancel out, even when the acid alone uses up all the TA."""
+        water = make_water(total_alkalinity=ta, cyanuric_acid=30)
+        borax = (ChemicalType.BORAX_BORATE, calculate_borate_dose(0, borates, GALLONS).amount)
+        acid = (ACID, borax[1] * 0.4765)
+        after = predict_multiple_effects(water, [acid, borax], GALLONS)
+        assert after == predict_multiple_effects(water, [borax, acid], GALLONS)
+        assert after.ph == pytest.approx(7.51, abs=0.06)
+
+    def test_strongly_acidic_water_has_no_phantom_buffering(self):
+        """At pH 3 with no TA, soda ash is predicted to raise pH."""
+        water = make_water(ph=3, total_alkalinity=0, cyanuric_acid=0)
+        assert predict_effect(water, ChemicalType.SODA_ASH, 150, GALLONS).ph > 6
+
+    def test_baking_soda_barely_raises_ph(self):
+        """Baking soda adds as much carbonate as alkalinity, so pH stays below 8.3."""
+        after = predict_effect(make_water(), ChemicalType.BAKING_SODA, 352, GALLONS)
+        assert after.total_alkalinity == 180
+        assert after.ph == pytest.approx(7.75, abs=0.15)
+
+    def test_granular_and_liquid_cya(self):
+        """CYA is an acid; liquid CYA is its sodium salt and doesn't lower pH."""
+        water = make_water(cyanuric_acid=0)
+        granular = predict_effect(water, ChemicalType.CYA_GRANULAR, 100, GALLONS)
+        liquid = predict_effect(water, ChemicalType.CYA_LIQUID, 259.5, GALLONS)
+        assert granular.cyanuric_acid == liquid.cyanuric_acid == 50
+        assert granular.ph == pytest.approx(6.94, abs=0.05)
+        assert liquid.ph == pytest.approx(7.73, abs=0.05)
+
+    @pytest.mark.parametrize(
+        "chemical", [ChemicalType.TRICHLOR, ChemicalType.DICHLOR, ChemicalType.CHLORINE_GAS]
+    )
+    def test_chlorine_acid_agrees_with_poolmath(self, chemical):
+        """The acid from stoichiometry matches PoolMath's pH effect.
+
+        Its muriatic acid effects (240.15 pH, 3911.47 TA) convert one to the other. About 80%
+        of the CYA is ionized at pool pH, which PoolMath's pH effect includes.
+        """
+        effects = CHEMICALS[chemical].secondary_effects
+        cya_acid = 0.8 * 50.045 / 129.07 * effects.get("cyanuric_acid", 0)
+        acid = -effects["total_alkalinity"] + cya_acid
+        assert acid == pytest.approx(-effects["ph"] * 3911.47 / 240.15, rel=0.05)
+
+    @pytest.mark.parametrize("args", [(float("nan"), 15000), (-1, 15000), (8, 0), (8, -15000)])
+    def test_bad_inputs(self, args):
+        """Unusable amounts and volumes are rejected."""
+        with pytest.raises(ValidationError):
+            predict_effect(make_water(), ACID, *args)
 
     def test_nothing_added_changes_nothing(self):
         """Zero ounces leaves every value as it was."""

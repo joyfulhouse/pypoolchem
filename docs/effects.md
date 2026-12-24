@@ -73,7 +73,8 @@ print(f"pH: {water.ph} -> {new_water.ph}")
 print(f"FC: {water.free_chlorine} -> {new_water.free_chlorine}")
 ```
 
-Chemicals are applied in sequence, so order can matter for accurate predictions.
+All additions are combined before the result is calculated, so the order doesn't matter. Use this
+instead of chaining `predict_effect` calls, which lose accuracy when acid uses up the alkalinity.
 
 ## Use Cases
 
@@ -159,11 +160,11 @@ for chemical_type in options:
 | Chemical | Primary | Secondary Effects |
 |----------|---------|-------------------|
 | Bleach (all %) | +FC | +Salt |
-| Trichlor | +FC | +CYA, -pH, +Salt |
-| Dichlor | +FC | +CYA, -pH, +Salt |
+| Trichlor | +FC | +CYA, -pH, -TA, +Salt |
+| Dichlor | +FC | +CYA, -pH, -TA, +Salt |
 | Cal-Hypo | +FC | +CH, +Salt |
 | Lithium Hypo | +FC | +Salt |
-| Chlorine Gas | +FC | -pH, +Salt |
+| Chlorine Gas | +FC | -pH, -TA, +Salt |
 
 ### pH Adjusters
 
@@ -180,7 +181,8 @@ for chemical_type in options:
 |----------|---------|-------------------|
 | Baking Soda | +TA | Slight +pH |
 | Calcium Chloride | +CH | None |
-| CYA (Granular/Liquid) | +CYA | -pH |
+| CYA Granular | +CYA | -pH |
+| CYA Liquid | +CYA | Slight +pH, +TA |
 | Pool Salt | +Salt | None |
 | Boric Acid | +Borates | Slight -pH |
 | Borax (for borates) | +Borates | +pH, +TA |
@@ -188,7 +190,7 @@ for chemical_type in options:
 
 ## Limitations
 
-1. **No CO2 loss** - pH is predicted for the moment after mixing. Afterwards it usually rises as CO2 escapes. For trichlor, dichlor and chlorine gas, pH is a rougher estimate that includes the acid formed when the chlorine is used up.
+1. **No CO2 loss** - pH is predicted for the moment after mixing. Afterwards it usually rises as CO2 escapes. For trichlor, dichlor and chlorine gas, pH and TA include the acid formed as the chlorine is used up. Predictions are unreliable for water that starts below pH 4.5.
 
 2. **No time factor** - Predictions assume instantaneous mixing. Real pools take time to circulate.
 

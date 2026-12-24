@@ -5,6 +5,7 @@ CYA and borates, the amount of dissolved carbonate follows. After a chemical add
 pH is the one at which the charges balance again.
 
 This assumes no CO2 enters or leaves the water, so it describes the water right after mixing.
+It is unreliable for water that starts below pH 4.5, where the carbonate level is unknown.
 
 References:
     - Plummer, L.N. and Busenberg, E. (1982). Geochimica et Cosmochimica Acta 46, 1011-1040.
@@ -26,6 +27,9 @@ _PKW = 13.95
 
 # ppm as CaCO3 per eq/L
 _CACO3_PPM_PER_EQUIVALENT = 50045
+
+# TA is measured by adding acid until about this pH, so below it TA says nothing
+_TA_ENDPOINT_PH = 4.5
 
 _MIN_PH = 0.0
 _MAX_PH = 14.0
@@ -80,7 +84,10 @@ def predict_equilibrium_ph(
         7.44
     """
     other = _non_carbonate_alkalinity(ph, cyanuric_acid, borates)
-    carbonate = max(0.0, total_alkalinity - other) / _carbonate_charge(ph)
+    if ph < _TA_ENDPOINT_PH:
+        carbonate = 0.0
+    else:
+        carbonate = max(0.0, total_alkalinity - other) / _carbonate_charge(ph)
 
     # Start from what the model says about the current water, so adding nothing changes nothing
     target = carbonate * _carbonate_charge(ph) + other + alkalinity_added

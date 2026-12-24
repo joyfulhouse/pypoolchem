@@ -8,6 +8,7 @@ from enum import StrEnum
 
 from pydantic import BaseModel, Field
 
+from pypoolchem.chemistry.constants import CYA_COEFFICIENT
 from pypoolchem.exceptions import ChemicalNotFoundError
 
 
@@ -70,6 +71,8 @@ class Chemical(BaseModel, frozen=True):
         volume_factor: US fluid ounces by volume per ounce of weight (if applicable).
         affects: What parameter this chemical primarily affects.
         secondary_effects: Dictionary of secondary effects {parameter: multiplier}.
+            The "ph" values are PoolMath's, for reference. Predictions calculate pH from
+            the water's buffering instead.
     """
 
     chemical_type: ChemicalType
@@ -120,6 +123,10 @@ def _bleach_multiplier(percent: float) -> float:
     return multiplier
 
 
+# ppm of TA used per ppm of FC when chlorine is used up: HOCl becomes HCl, one acid
+# equivalent (50.045 g CaCO3) for each Cl2 equivalent (70.906 g)
+_ACID_PER_FC = 50.045 / 70.906
+
 # ppm of salt left behind per ppm of FC from liquid chlorine
 _BLEACH_SALT_RATIO = 1607 / 976.562
 
@@ -168,6 +175,7 @@ CHEMICALS: dict[ChemicalType, Chemical] = {
         affects="free_chlorine",
         secondary_effects={
             "cyanuric_acid": 4159.41,
+            "total_alkalinity": -6854.95 * _ACID_PER_FC,
             "ph": -367.0,  # Lowers pH
             "salt": 5600.0,
         },
@@ -181,6 +189,8 @@ CHEMICALS: dict[ChemicalType, Chemical] = {
         affects="free_chlorine",
         secondary_effects={
             "cyanuric_acid": 3776.46,
+            # Two chlorines form acid, and the sodium cyanurate offsets one of them
+            "total_alkalinity": -4149.03 * _ACID_PER_FC / 2,
             "ph": -158.0,  # Lowers pH
             "salt": 3384.0,
         },
@@ -252,6 +262,8 @@ CHEMICALS: dict[ChemicalType, Chemical] = {
         affects="free_chlorine",
         secondary_effects={
             "ph": -625.0,  # Lowers pH significantly
+            # One acid when Cl2 dissolves and one when the HOCl is used up
+            "total_alkalinity": -7489.4 * _ACID_PER_FC * 2,
             "salt": 6140.0,
         },
     ),
@@ -375,6 +387,8 @@ CHEMICALS: dict[ChemicalType, Chemical] = {
         multiplier=2890.0,
         unit="fl_oz",
         affects="cyanuric_acid",
+        # Sold as monosodium cyanurate, so it adds one unit of alkalinity per CYA
+        secondary_effects={"total_alkalinity": 2890.0 * CYA_COEFFICIENT},
     ),
     # Salt
     ChemicalType.POOL_SALT: Chemical(

@@ -27,10 +27,11 @@ borax and chlorine doses to change. Always retest your water before and after ad
 - **Boric acid no longer asks for muriatic acid**, which it doesn't need. Borax and tetraborate, which do
   need it, now show the right amount.
 - **Volumes in cups were 8 times too large** because fluid ounces were labelled as cups. The conversions
-  for borax and boric acid were also swapped. Trichlor and tetraborate no longer have a volume, because
+  for borax and boric acid were also wrong. Trichlor and tetraborate no longer have a volume, because
   there is no reliable figure for them.
 - **pH predictions were wrong.** `predict_effect` showed acid raising pH, and all pH changes were about
-  100 times too small. pH is now predicted from the carbonate, CYA and borate chemistry. Salt, calcium and
+  100 times too small. pH is now predicted from the carbonate, CYA and borate chemistry, and
+  `predict_multiple_effects` gives the same result in any order. Salt, calcium and
   alkalinity side effects were also corrected for several chemicals.
 - **LSI was 0.4 too high**, so corrosive water could look balanced. The calcium factor is now
   `log10(CH) - 0.4`, as in published LSI tables. CSI was not affected.
@@ -39,8 +40,8 @@ borax and chlorine doses to change. Always retest your water before and after ad
   salt water generator pools at CYA 70 it is 6-10 instead of a single value of 5. Minimum and shock levels
   are unchanged.
 - Oval pool volume was too small, or even negative, when the length was shorter than the width.
-- Dosing functions raise `ValidationError` for negative or non-numeric (NaN) readings instead of returning
-  a dose.
+- Dosing and prediction functions raise `ValidationError` for negative or non-numeric (NaN) inputs instead of returning
+  a result.
 - 20% muriatic acid was labelled 22° Baumé. That is 34.6% acid, which now has the label.
 - `calculate_water_replacement` now raises `CalculationError` when the fill water is above the target,
   instead of returning more than 100%.
