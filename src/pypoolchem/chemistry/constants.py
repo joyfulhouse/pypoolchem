@@ -84,11 +84,14 @@ FL_OZ_PER_CUP = 8
 IMPERIAL_GALLON_TO_US_GALLON = 1.20095
 
 
-def interpolate_temperature_factor(temp_f: float) -> float:
+def interpolate_temperature_factor(
+    temp_f: float, table: dict[int, float] = TEMPERATURE_FACTOR_TABLE
+) -> float:
     """Interpolate temperature factor from lookup table.
 
     Args:
         temp_f: Water temperature in Fahrenheit.
+        table: Temperature to factor mapping.
 
     Returns:
         Temperature factor for LSI calculation.
@@ -97,31 +100,32 @@ def interpolate_temperature_factor(temp_f: float) -> float:
         >>> interpolate_temperature_factor(80)
         0.65
     """
-    temps = sorted(TEMPERATURE_FACTOR_TABLE.keys())
+    temps = sorted(table.keys())
 
     if temp_f <= temps[0]:
-        return TEMPERATURE_FACTOR_TABLE[temps[0]]
+        return table[temps[0]]
     if temp_f >= temps[-1]:
-        return TEMPERATURE_FACTOR_TABLE[temps[-1]]
+        return table[temps[-1]]
 
     # Find bracketing temperatures
     for i, t in enumerate(temps[:-1]):
         if t <= temp_f < temps[i + 1]:
             t1, t2 = t, temps[i + 1]
-            f1, f2 = TEMPERATURE_FACTOR_TABLE[t1], TEMPERATURE_FACTOR_TABLE[t2]
+            f1, f2 = table[t1], table[t2]
             # Linear interpolation
             return f1 + (f2 - f1) * (temp_f - t1) / (t2 - t1)
 
-    return TEMPERATURE_FACTOR_TABLE[temps[-1]]
+    return table[temps[-1]]
 
 
-def get_cya_correction_factor(ph: float) -> float:
+def get_cya_correction_factor(ph: float, table: dict[float, float] = CYA_CORRECTION_TABLE) -> float:
     """Get CYA correction factor for a given pH.
 
     Uses linear interpolation between table values.
 
     Args:
         ph: Water pH value.
+        table: pH to factor mapping.
 
     Returns:
         CYA correction factor for carbonate alkalinity calculation.
@@ -130,19 +134,19 @@ def get_cya_correction_factor(ph: float) -> float:
         >>> get_cya_correction_factor(7.5)
         0.33
     """
-    ph_values = sorted(CYA_CORRECTION_TABLE.keys())
+    ph_values = sorted(table.keys())
 
     if ph <= ph_values[0]:
-        return CYA_CORRECTION_TABLE[ph_values[0]]
+        return table[ph_values[0]]
     if ph >= ph_values[-1]:
-        return CYA_CORRECTION_TABLE[ph_values[-1]]
+        return table[ph_values[-1]]
 
     # Find bracketing pH values
     for i, p in enumerate(ph_values[:-1]):
         if p <= ph < ph_values[i + 1]:
             p1, p2 = p, ph_values[i + 1]
-            f1, f2 = CYA_CORRECTION_TABLE[p1], CYA_CORRECTION_TABLE[p2]
+            f1, f2 = table[p1], table[p2]
             # Linear interpolation
             return f1 + (f2 - f1) * (ph - p1) / (p2 - p1)
 
-    return CYA_CORRECTION_TABLE[ph_values[-1]]
+    return table[ph_values[-1]]

@@ -30,6 +30,7 @@ from pypoolchem.chemistry.factors import (
     calculate_tds_factor,
     calculate_temperature_factor,
 )
+from pypoolchem.config import active_config
 from pypoolchem.exceptions import CalculationError
 from pypoolchem.models.water import WaterChemistry
 from pypoolchem.utils.validators import (
@@ -123,7 +124,7 @@ def calculate_lsi(
 
     # Calculate carbonate alkalinity using CYA correction
     # Orenda uses a simpler correction: TA - (CYA * correction_factor)
-    cya_correction_factor = get_cya_correction_factor(ph)
+    cya_correction_factor = get_cya_correction_factor(ph, active_config().cya_correction_factors)
     carbonate_alk = total_alkalinity - (cyanuric_acid * cya_correction_factor)
 
     if carbonate_alk <= 0:

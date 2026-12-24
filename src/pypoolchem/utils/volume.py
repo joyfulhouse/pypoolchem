@@ -3,7 +3,7 @@
 import math
 from enum import StrEnum
 
-from pypoolchem.chemistry.constants import CUBIC_FEET_TO_GALLONS
+from pypoolchem.config import active_config
 
 
 class PoolShape(StrEnum):
@@ -78,7 +78,7 @@ def calculate_pool_volume(
             # Default to rectangular
             cubic_feet = length_ft * width_ft * avg_depth_ft
 
-    return cubic_feet * CUBIC_FEET_TO_GALLONS
+    return cubic_feet * active_config().cubic_feet_to_gallons
 
 
 def estimate_volume_from_dimensions(

@@ -1,9 +1,9 @@
 # Configuration
 
-> **Known issue:** the calculation functions do not read this configuration yet, so changing it does not
-> change any result.
+You can change the constants behind CSI, LSI, their factors and the unit conversions without modifying the source code.
 
-pypoolchem allows you to customize all formula constants and parameters without modifying the source code.
+- **Chemical doses and predictions don't use this configuration.** Their formulas are fixed. Changing `cubic_feet_to_gallons` does change calculated pool volumes, and so doses based on them.
+- The defaults are the published values. Change them only if you have a source for a different value.
 
 ## Basic Usage
 
@@ -58,7 +58,7 @@ config = PyPoolChemConfig(
 
     # Temperature factors (Fahrenheit -> factor)
     temperature_factors={
-        32: 0.0, 37: 0.1, 45: 0.2, 53: 0.3,
+        32: 0.0, 37: 0.1, 46: 0.2, 53: 0.3,
         60: 0.4, 66: 0.5, 76: 0.6, 84: 0.7,
         94: 0.8, 105: 0.9,
     },
@@ -83,7 +83,7 @@ config = PyPoolChemConfig(
 
 | Parameter | Default | Description |
 |-----------|---------|-------------|
-| `lsi_constant` | 12.1 | Constant subtracted in LSI formula |
+| `lsi_constant` | 12.1 | Constant subtracted in LSI formula up to 500 ppm TDS. The [TDS correction](chemistry.md#lsi-formula) is added to it |
 
 ### CSI Constants
 
@@ -122,7 +122,7 @@ The `temperature_factors` dictionary maps temperature (°F) to factor values use
 config.temperature_factors = {
     32: 0.0,   # Freezing
     37: 0.1,
-    45: 0.2,
+    46: 0.2,
     53: 0.3,
     60: 0.4,
     66: 0.5,
@@ -162,50 +162,31 @@ config.cya_correction_factors = {
 
 ## Use Cases
 
-### Regional Variations
-
-Some regions use slightly different constants:
+### Different LSI Constant
 
 ```python
 from pypoolchem import update_config
 
-# Use a different LSI constant
 update_config(lsi_constant=12.14)
 ```
 
 ### Extended Temperature Range
 
-Add temperature factors for extreme conditions:
+Add temperature factors for very hot water. LSI accepts 32-120°F:
 
 ```python
 from pypoolchem import get_config, set_config
 
 config = get_config()
 config.temperature_factors[110] = 0.95  # Very hot spa
-config.temperature_factors[25] = -0.1   # Near freezing
 set_config(config)
-```
-
-### Custom Calculation Parameters
-
-Adjust formula constants based on your specific water chemistry:
-
-```python
-from pypoolchem import PyPoolChemConfig, set_config
-
-# Custom config for high-TDS water
-custom = PyPoolChemConfig(
-    ionic_divisor=48000,  # Adjusted for high TDS
-    ionic_nacl_divisor=56000,
-)
-set_config(custom)
 ```
 
 ## Thread Safety
 
 Configuration is stored in a global variable. If you're using pypoolchem in a multi-threaded application, be aware that configuration changes affect all threads.
 
-For thread-safe usage, set configuration once at application startup before spawning threads:
+Each change replaces the whole configuration at once. For consistent results, set configuration once at application startup before spawning threads:
 
 ```python
 import pypoolchem
@@ -242,7 +223,7 @@ def load_config(filepath: str):
 
 ## Validation
 
-The configuration uses Pydantic validation. Invalid values will raise errors:
+The configuration uses Pydantic validation. Unknown names and invalid values raise an error and leave the configuration as it was:
 
 ```python
 from pypoolchem import update_config

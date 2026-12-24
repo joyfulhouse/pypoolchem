@@ -1,13 +1,7 @@
 """Unit conversion utilities for pool chemistry calculations."""
 
-from pypoolchem.chemistry.constants import (
-    GALLONS_TO_LITERS,
-    GRAMS_TO_OZ,
-    LBS_TO_OZ,
-    LITERS_TO_GALLONS,
-    OZ_TO_GRAMS,
-    OZ_TO_LBS,
-)
+from pypoolchem.chemistry.constants import LBS_TO_OZ, OZ_TO_LBS
+from pypoolchem.config import active_config
 
 
 def fahrenheit_to_celsius(temp_f: float) -> float:
@@ -55,7 +49,7 @@ def gallons_to_liters(gallons: float) -> float:
         >>> gallons_to_liters(1000)
         3785.41
     """
-    return gallons * GALLONS_TO_LITERS
+    return gallons * active_config().gallons_to_liters
 
 
 def liters_to_gallons(liters: float) -> float:
@@ -71,7 +65,7 @@ def liters_to_gallons(liters: float) -> float:
         >>> liters_to_gallons(3785.41)
         1000.0...
     """
-    return liters * LITERS_TO_GALLONS
+    return liters * (1 / active_config().gallons_to_liters)
 
 
 def oz_to_grams(oz: float) -> float:
@@ -87,7 +81,7 @@ def oz_to_grams(oz: float) -> float:
         >>> oz_to_grams(1)
         28.3495
     """
-    return oz * OZ_TO_GRAMS
+    return oz * active_config().oz_to_grams
 
 
 def grams_to_oz(grams: float) -> float:
@@ -103,7 +97,7 @@ def grams_to_oz(grams: float) -> float:
         >>> grams_to_oz(28.3495)
         1.0
     """
-    return grams * GRAMS_TO_OZ
+    return grams * (1 / active_config().oz_to_grams)
 
 
 def oz_to_lbs(oz: float) -> float:
@@ -151,7 +145,7 @@ def fl_oz_to_ml(fl_oz: float) -> float:
         >>> fl_oz_to_ml(1)
         29.5735
     """
-    return fl_oz * 29.5735
+    return fl_oz * active_config().fl_oz_to_ml
 
 
 def ml_to_fl_oz(ml: float) -> float:
@@ -167,4 +161,4 @@ def ml_to_fl_oz(ml: float) -> float:
         >>> ml_to_fl_oz(29.5735)
         1.0
     """
-    return ml / 29.5735
+    return ml / active_config().fl_oz_to_ml
