@@ -2,7 +2,7 @@
 
 You can change the constants behind CSI, LSI, their factors and the unit conversions without modifying the source code.
 
-- **Chemical doses and predictions don't use this configuration.** Their formulas are fixed. Changing `cubic_feet_to_gallons` does change calculated pool volumes, and so doses based on them.
+- **Chemical doses and predictions don't use this configuration.** Their formulas are fixed. Changing `cubic_feet_to_gallons` or `gallons_to_liters` does change converted pool volumes, and so doses based on them. Doses always expect US gallons.
 - The defaults are the published values. Change them only if you have a source for a different value.
 
 ## Basic Usage

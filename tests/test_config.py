@@ -12,10 +12,16 @@ from pypoolchem import (
     PoolShape,
     PyPoolChemConfig,
     WaterChemistry,
+    calculate_alkalinity_dose,
+    calculate_borate_dose,
+    calculate_calcium_dose,
+    calculate_chlorine_dose,
     calculate_csi,
+    calculate_cya_dose,
     calculate_lsi,
     calculate_ph_dose,
     calculate_pool_volume,
+    calculate_salt_dose,
     get_config,
     predict_effect,
     reset_config,
@@ -140,6 +146,13 @@ class TestConfigIsUsed:
         def results() -> tuple[object, ...]:
             return (
                 calculate_ph_dose(7.8, 7.5, 15000, 80, borates=30),
+                calculate_ph_dose(7.2, 7.5, 15000, 80, borates=30),
+                calculate_chlorine_dose(2, 6, 15000),
+                calculate_alkalinity_dose(60, 80, 15000),
+                calculate_calcium_dose(200, 300, 15000),
+                calculate_cya_dose(30, 50, 15000),
+                calculate_salt_dose(1000, 3200, 15000),
+                calculate_borate_dose(0, 30, 15000),
                 *(predict_effect(WATER, chemical, 16, 15000) for chemical in ChemicalType),
             )
 
