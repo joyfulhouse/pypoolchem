@@ -183,7 +183,7 @@ for chemical_type in options:
 | Calcium Chloride | +CH | None |
 | CYA Granular | +CYA | -pH |
 | CYA Liquid | +CYA | Slight +pH, +TA |
-| Pool Salt | +Salt | None |
+| Pool Salt | +Salt | +TDS |
 | Boric Acid | +Borates | Slight -pH |
 | Borax (for borates) | +Borates | +pH, +TA |
 | Sodium Tetraborate | +Borates | +pH, +TA |
@@ -196,6 +196,8 @@ for chemical_type in options:
 
 3. **No temperature effects** - Predictions don't account for temperature-dependent solubility.
 
-4. **No loss factors** - Chlorine loss from sunlight, bather load, etc. is not modeled.
+4. **TDS counts only added salt** - TDS rises by the salt in pool salt and chlorine products. Other dissolved chemicals are not counted.
+
+5. **No loss factors** - Chlorine loss from sunlight, bather load, etc. is not modeled.
 
 For best results, use predictions as estimates and verify with actual testing.
