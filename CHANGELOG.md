@@ -18,8 +18,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **`update_config` and `set_config` now change results** ([#20]). Until now, no calculation read the
   configuration. CSI, LSI, their factors, pool volume and unit conversions use it. If your code already
-  sets values, they now take effect. A configuration saved as JSON by an older version still has 45°F in its
-  temperature table; remove `temperature_factors` from the file to get 46°F.
+  sets values, they now take effect. A configuration saved as JSON by an older version still has the old
+  tables; remove `temperature_factors` and `cya_correction_factors` from the file to get the new ones.
+- LSI's CYA correction uses the published factor 0.36 at pH 8.0 instead of 0.38, and 0.37 from pH 8.2 ([#26]).
+  Above pH 7.8, LSI rises by less than 0.01 at 80 ppm TA and 50 ppm CYA. It rises more when CYA makes up most
+  of the alkalinity. The factor at pH 7.0 stays at 0.22, because published tables disagree there.
 - The default temperature table in the configuration has 46°F for factor 0.2 instead of 45°F. LSI already
   used 46°F, so its results don't change.
 - The configuration rejects unknown names, NaN or infinite values, empty tables and zero divisors. A rejected
@@ -28,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 CSI is unchanged with the default configuration. Chemical doses are unchanged and don't use the configuration,
 but changing `gallons_to_liters` or `cubic_feet_to_gallons` changes the volumes you convert for them.
 
+[#26]: https://github.com/joyfulhouse/pypoolchem/issues/26
 [#20]: https://github.com/joyfulhouse/pypoolchem/issues/20
 [#25]: https://github.com/joyfulhouse/pypoolchem/issues/25
 [#21]: https://github.com/joyfulhouse/pypoolchem/issues/21

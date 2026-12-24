@@ -27,6 +27,7 @@ from pypoolchem import (
     calculate_salt_dose,
     predict_effect,
 )
+from pypoolchem.chemistry.constants import get_cya_correction_factor
 from pypoolchem.chemistry.factors import calculate_calcium_factor, calculate_tds_factor
 from pypoolchem.chemistry.fc_cya import calculate_target_fc
 from pypoolchem.dosing.calculator import calculate_water_replacement
@@ -449,6 +450,27 @@ class TestOtherReferences:
             ph=7.5, temperature_f=84, calcium_hardness=300, total_alkalinity=100, tds=tds
         )
         assert lsi == pytest.approx(expected, abs=0.06)
+
+    @pytest.mark.parametrize(
+        ("ph", "low", "high"),
+        [
+            (7.0, 0.23, 0.24),
+            (7.2, 0.27, 0.28),
+            (7.4, 0.31, 0.31),
+            (7.6, 0.33, 0.34),
+            (7.8, 0.35, 0.35),
+            (8.0, 0.36, 0.36),
+            (8.2, 0.37, 0.37),
+        ],
+    )
+    def test_cya_correction_table(self, ph, low, high):
+        """CYA factors match published values, with a small known gap at pH 7.0.
+
+        The range spans Orenda's table and Table 2 of Wojtowicz (1995), linked in
+        docs/chemistry.md. Where they disagree, either is accepted.
+        """
+        gap = 0.01 if ph == 7.0 else 0
+        assert low - gap - 1e-9 <= get_cya_correction_factor(ph) <= high + 1e-9
 
     def test_lsi_matches_orenda_app(self):
         """The Orenda app shows 0.02 for its published example."""

@@ -123,6 +123,20 @@ Salt counts as TDS. With a `WaterChemistry` object, LSI uses `salt` if it is hig
 
 In cold water, LSI reads lower than CSI, by about 0.1-0.2 at 40-56°F, because of the traditional temperature table. Use CSI to decide whether cold water needs treatment.
 
+LSI corrects alkalinity for CYA with a table, not with the formula CSI uses. Published tables differ slightly:
+
+| pH | pypoolchem | [Orenda](https://blog.orendatech.com/langelier-saturation-index) | [Wojtowicz (1995)](https://www.poolhelp.com/wp-content/uploads/2024/09/4-1-Effect-of-CA-and-Other-Interferences.pdf) |
+|----|------------|--------|------------------|
+| 7.0 | 0.22 | 0.23 | 0.24 |
+| 7.2 | 0.27 | 0.27 | 0.28 |
+| 7.4 | 0.31 | 0.31 | 0.31 |
+| 7.6 | 0.33 | 0.33 | 0.34 |
+| 7.8 | 0.35 | 0.35 | 0.35 |
+| 8.0 | 0.36 | 0.36 | 0.36 |
+| 8.2 | 0.37 | - | 0.37 |
+
+A difference of 0.02 changes the corrected alkalinity by 2 ppm at 100 ppm CYA. Outside pH 7.0-8.2 the nearest value is used.
+
 #### LSI Interpretation
 
 | LSI Range | Color | Condition |
