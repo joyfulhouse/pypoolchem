@@ -9,7 +9,7 @@ from collections import defaultdict
 from pypoolchem.chemistry.equilibrium import predict_equilibrium_ph
 from pypoolchem.dosing.chemicals import ChemicalType, get_chemical
 from pypoolchem.models.water import WaterChemistry
-from pypoolchem.utils.validators import validate_inputs
+from pypoolchem.utils.validators import validate_inputs, validate_non_negative, validate_ph
 
 # Carbonate added per unit of alkalinity (Na2CO3 has one carbonate per two charges)
 _CARBONATE_PER_ALKALINITY: dict[ChemicalType, float] = {
@@ -51,7 +51,8 @@ def predict_effect(
         New WaterChemistry with predicted values.
 
     Raises:
-        ValidationError: If the amount or the volume is not a usable number.
+        ValidationError: If the amount or the volume is not a usable number, the
+            current pH is outside 6-9, or another reading is infinite.
 
     Example:
         >>> water = WaterChemistry(
@@ -83,7 +84,8 @@ def predict_multiple_effects(
         New WaterChemistry with predicted values after all additions.
 
     Raises:
-        ValidationError: If an amount or the volume is not a usable number.
+        ValidationError: If an amount or the volume is not a usable number, the
+            current pH is outside 6-9, or another reading is infinite.
 
     Example:
         >>> water = WaterChemistry(
@@ -96,6 +98,17 @@ def predict_multiple_effects(
         ... ]
         >>> new_water = predict_multiple_effects(water, additions, 15000)
     """
+    validate_ph(ph=water.ph)
+    validate_non_negative(
+        free_chlorine=water.free_chlorine,
+        combined_chlorine=water.combined_chlorine,
+        total_alkalinity=water.total_alkalinity,
+        calcium_hardness=water.calcium_hardness,
+        cyanuric_acid=water.cyanuric_acid,
+        salt=water.salt,
+        borates=water.borates,
+        tds=water.tds,
+    )
     added: defaultdict[str, float] = defaultdict(float)
     carbonate_added = 0.0
 

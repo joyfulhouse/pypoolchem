@@ -539,7 +539,7 @@ Raised when a calculation cannot be completed (invalid parameters).
 
 ### ValidationError
 
-Raised when input validation fails.
+Raised for unusable inputs, such as a pH outside 6-9 or a negative reading.
 
 ### ChemicalNotFoundError
 

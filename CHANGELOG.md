@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-23
+
+### Fixed
+
+- **A faulty pH reading no longer produces a dose.** Many sensors read 0.0 when the pump is off, and
+  `calculate_ph_dose` turned that into thousands of ounces of soda ash. pH doses, CSI, LSI and predictions
+  now raise `ValidationError` when a pH is outside 6-9, the range PoolMath accepts for CSI.
+- CSI and LSI also raise `ValidationError` for negative, NaN or infinite readings and for temperatures
+  outside 32-120°F. `calculate_water_replacement` and predictions do the same for negative, NaN or infinite
+  values.
+
+A reading of 0 for chlorine, alkalinity, calcium, CYA, salt or borates is still accepted, because it can be
+real. If your sensor reads 0 when the pump is off, skip those readings in your own code.
+
+### Documentation
+
+- pH doses don't take CYA into account. Acid doses run high without CYA and low with a lot of it. Soda ash
+  doses are usually too small when pH starts below about 7.
+
 ## [0.2.0] - 2026-12-23
 
 **Upgrade recommended for everyone.** Version 0.1.x returned wrong amounts for several
@@ -104,7 +123,8 @@ borax and chlorine doses to change. Always retest your water before and after ad
 - PEP 561 py.typed marker for type checker support
 - Comprehensive documentation
 
-[Unreleased]: https://github.com/joyfulhouse/pypoolchem/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/joyfulhouse/pypoolchem/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/joyfulhouse/pypoolchem/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/joyfulhouse/pypoolchem/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/joyfulhouse/pypoolchem/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/joyfulhouse/pypoolchem/releases/tag/v0.1.0
