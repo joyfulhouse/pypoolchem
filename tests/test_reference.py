@@ -636,6 +636,20 @@ class TestPredictions:
         assert after.ph == pytest.approx(ph, abs=0.05)
         assert after.cyanuric_acid == cya
 
+    @pytest.mark.parametrize(("tds", "salt"), [(4000, 3000), (1000, 0), (1000, 3200)])
+    def test_added_salt_raises_tds(self, tds, salt):
+        """Salt is part of TDS, so adding salt raises both and lowers LSI."""
+        water = make_water(tds=tds, salt=salt)
+        after = predict_effect(water, ChemicalType.POOL_SALT, 1600, GALLONS)
+        # 100 lb in 15,000 gallons (125,000 lb of water) is about 800 ppm
+        assert after.salt - water.salt == pytest.approx(800, abs=5)
+        assert after.tds - water.tds == after.salt - water.salt
+        assert calculate_lsi(after) < calculate_lsi(water) - 0.02
+
+    def test_tds_unchanged_without_salt(self):
+        """Chemicals that add no salt leave TDS exactly as it was."""
+        assert predict_effect(make_water(tds=1234.5), ACID, 16, GALLONS).tds == 1234.5
+
     def test_bleach_salt(self):
         """A gallon of 12.5% chlorine adds about 1.6 ppm salt per ppm FC."""
         after = predict_effect(make_water(), ChemicalType.BLEACH_12_5, 128, 10000)
