@@ -442,7 +442,8 @@ class TestOtherReferences:
     def test_lsi_matches_wojtowicz(self, tds, expected):
         """LSI agrees with the revised equation in Table 5 of Wojtowicz (1998).
 
-        That equation has its own temperature and calcium terms, so it differs slightly.
+        The table is for 84F. That equation has other temperature and calcium terms, so the
+        difference is larger in cold water.
         """
         lsi = calculate_lsi(
             ph=7.5, temperature_f=84, calcium_hardness=300, total_alkalinity=100, tds=tds

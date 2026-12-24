@@ -18,7 +18,7 @@ class WaterChemistry(BaseModel, frozen=True):
         cyanuric_acid: Cyanuric acid (stabilizer) in ppm.
         salt: Salt level in ppm (for SWG pools, typically 2700-3400).
         borates: Borate level in ppm (typically 30-50 if used).
-        tds: Total dissolved solids in ppm.
+        tds: Total dissolved solids in ppm, including salt.
 
     Example:
         >>> water = WaterChemistry(

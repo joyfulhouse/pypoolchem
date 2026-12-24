@@ -148,7 +148,8 @@ def calculate_tds_factor(tds: float) -> float:
 
     Formula: TDSF = 12.1 + 0.333 * log10(TDS / 500), and 12.1 below 500 ppm
 
-    This follows the table Orenda publishes within 0.02 (12.19 at 1000 ppm, 12.35 at 3000 ppm).
+    At 1000-4000 ppm this is within 0.02 of the table Orenda publishes (12.19 at 1000 ppm,
+    12.35 at 3000 ppm). Below 1000 ppm Orenda uses a flat 12.1.
     Wojtowicz fitted the slope for 500-5000 ppm; higher values are extrapolated.
 
     Args:

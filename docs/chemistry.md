@@ -117,9 +117,11 @@ Where:
 | 4000 | 12.40 |
 | 5000 | 12.43 |
 
-The slope comes from Wojtowicz (1998), [A Revised and Updated Saturation Index Equation](https://www.poolhelp.com/wp-content/uploads/2017/05/JSPSI_V3N1_pp28-34.pdf), fitted for 500-5000 ppm. The results are within 0.02 of [Orenda's table](https://blog.orendatech.com/langelier-saturation-index).
+The slope comes from Wojtowicz (1998), [A Revised and Updated Saturation Index Equation](https://www.poolhelp.com/wp-content/uploads/2017/05/JSPSI_V3N1_pp28-34.pdf), fitted for 500-5000 ppm. Higher values are extrapolated. At 1000-4000 ppm the factor is within 0.02 of [Orenda's table](https://blog.orendatech.com/langelier-saturation-index); below 1000 ppm Orenda uses a flat 12.1.
 
 Salt counts as TDS. With a `WaterChemistry` object, LSI uses `salt` if it is higher than `tds`. If you pass values one by one, include salt in `tds`.
+
+In cold water, LSI reads lower than CSI, by about 0.1 at 40-56°F, because of the traditional temperature table. Use CSI to decide whether cold water needs treatment.
 
 #### LSI Interpretation
 
