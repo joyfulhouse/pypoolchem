@@ -10,7 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.3.0] - 2026-12-24
 
 **LSI values drop. Chemical doses don't change.** LSI used to read too high, most of all in salt water, so
-water that looked balanced can now show as corrosive. The water itself hasn't changed. CSI is unchanged.
+water that looked balanced can now show as corrosive. The water itself hasn't changed. CSI is unchanged with
+default settings.
 
 | TDS or salt | LSI is lower by |
 |-------------|-----------------|
@@ -18,6 +19,9 @@ water that looked balanced can now show as corrosive. The water itself hasn't ch
 | 1000 ppm (the default) | 0.10 |
 | 3200 ppm | 0.27 |
 | 5000 ppm | 0.33 |
+
+Above pH 7.8, a corrected CYA factor offsets part of this drop. If CYA makes up most of the alkalinity, LSI can
+even rise.
 
 ### Changed
 
@@ -28,6 +32,8 @@ water that looked balanced can now show as corrosive. The water itself hasn't ch
   configuration. CSI, LSI, their factors, pool volume and unit conversions use it. If your code already
   sets values, they now take effect. A configuration saved as JSON by an older version still has the old
   tables; remove `temperature_factors` and `cya_correction_factors` from the file to get the new ones.
+- **If you raised `lsi_constant` to allow for salt or TDS, set it back to 12.1.** TDS is now added automatically,
+  so it would be counted twice.
 - The configuration rejects unknown names, NaN or infinite values, empty tables and zero divisors. A rejected
   change leaves it as it was. `set_config(None)` no longer resets it; use `reset_config()`.
 
