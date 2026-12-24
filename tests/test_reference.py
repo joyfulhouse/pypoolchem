@@ -13,18 +13,24 @@ from pypoolchem import (
     CalculationError,
     ChemicalType,
     PoolShape,
+    ValidationError,
     WaterChemistry,
     calculate_alkalinity_dose,
     calculate_borate_dose,
+    calculate_calcium_dose,
     calculate_chlorine_dose,
+    calculate_cya_dose,
     calculate_lsi,
     calculate_ph_dose,
     calculate_pool_volume,
+    calculate_salt_dose,
     predict_effect,
 )
 from pypoolchem.chemistry.factors import calculate_calcium_factor
+from pypoolchem.chemistry.fc_cya import calculate_target_fc
 from pypoolchem.dosing.calculator import calculate_water_replacement
 from pypoolchem.dosing.chemicals import ACID_TYPES, CHEMICALS
+from pypoolchem.effects.predictions import predict_multiple_effects
 
 GALLONS = 15000
 LITERS_PER_GALLON = 3.78541
@@ -53,6 +59,11 @@ class TestPHDoseReference:
             (7.8, 7.5, 80, 0, ACID, 11.929),
             (8.2, 7.5, 100, 0, ACID, 25.341),
             (7.8, 7.5, 80, 50, ACID, 33.53),
+            (7.8, 7.5, 80, 0, ChemicalType.MURIATIC_ACID_14_5, 25.873),
+            (7.8, 7.5, 80, 0, ChemicalType.MURIATIC_ACID_15_7, 23.858),
+            (7.8, 7.5, 80, 0, ChemicalType.MURIATIC_ACID_20, 18.758),
+            (7.8, 7.5, 80, 0, ChemicalType.MURIATIC_ACID_28_3, 13.254),
+            (7.8, 7.5, 80, 0, ChemicalType.MURIATIC_ACID_34_6, 10.844),
             (7.8, 7.5, 80, 0, ChemicalType.DRY_ACID, 16.035),
             (7.2, 7.5, 80, 0, ChemicalType.SODA_ASH, 22.138),
             (7.2, 7.5, 80, 0, ChemicalType.BORAX, 43.991),
@@ -111,6 +122,19 @@ class TestPHDoseReference:
         assert calculate_ph_dose(7.2, 7.5, GALLONS, 80, raise_ph=False).amount == 0
         assert calculate_ph_dose(7.8, 7.5, GALLONS, 80, raise_ph=True).amount == 0
 
+    def test_low_ta_warning(self):
+        """Acid doses warn when there is little alkalinity to buffer them."""
+        low = calculate_ph_dose(7.8, 7.5, GALLONS, 20)
+        assert low.amount > 0
+        assert low.notes is not None
+        assert "Raise TA first" in low.notes
+        assert calculate_ph_dose(7.8, 7.5, GALLONS, 80).notes is None
+
+    def test_borates_never_give_a_negative_dose(self):
+        """Borates don't buffer at low pH, so they can't make a dose negative."""
+        result = calculate_ph_dose(5.5, 6.5, GALLONS, 0, borates=100)
+        assert result.amount > 0
+
     def test_rejects_other_chemicals(self):
         """Chemicals that don't adjust pH are rejected."""
         with pytest.raises(CalculationError):
@@ -155,20 +179,120 @@ class TestBorateReference:
         [
             (ChemicalType.BORAX_BORATE, 529.866, 507.93, "252.5 fl oz"),
             (ChemicalType.BORIC_ACID, 343.637, 369.41, None),
-            (ChemicalType.SODIUM_TETRABORATE_PENTAHYDRATE, 404.789, 214.376, "252.6 fl oz"),
+            (ChemicalType.SODIUM_TETRABORATE_PENTAHYDRATE, 404.789, None, "252.6 fl oz"),
         ],
     )
     def test_matches_poolmath(self, chemical, oz, fl_oz_volume, acid):
-        """Doses, volumes and acid requirements match PoolMath."""
+        """Doses, volumes and acid requirements match PoolMath.
+
+        PoolMath's tetraborate volume implies 1.8 g/ml, the density of solid crystal rather
+        than granules, so the library gives no volume for it.
+        """
         result = calculate_borate_dose(0, 30, GALLONS, chemical)
         assert result.amount == pytest.approx(oz, abs=0.01)
-        assert result.amount_volume == pytest.approx(fl_oz_volume / 8, abs=0.01)
-        assert result.volume_unit == "cups"
+        if fl_oz_volume is None:
+            assert result.amount_volume is None
+            assert result.volume_unit is None
+        else:
+            assert result.amount_volume == pytest.approx(fl_oz_volume / 8, abs=0.01)
+            assert result.volume_unit == "cups"
         if acid is None:
             assert result.notes is None
         else:
             assert result.notes is not None
             assert acid in result.notes
+
+
+class TestStoichiometry:
+    """Multipliers against molar masses. 1 oz in 1 gallon is 7489 ppm by weight."""
+
+    @pytest.mark.parametrize(
+        ("chemical", "ppm_per_gram_per_liter"),
+        [
+            (ChemicalType.BAKING_SODA, 1000 * 50.04 / 84.007),
+            (ChemicalType.CALCIUM_CHLORIDE_DIHYDRATE, 1000 * 100.09 / 147.01),
+            (ChemicalType.CALCIUM_CHLORIDE_ANHYDROUS, 1000 * 100.09 / 110.98),
+            (ChemicalType.CYA_GRANULAR, 1000),
+            (ChemicalType.POOL_SALT, 1000),
+            (ChemicalType.BORAX_BORATE, 1000 * 4 * 10.81 / 381.37),
+            (ChemicalType.BORIC_ACID, 1000 * 10.81 / 61.83),
+            (ChemicalType.SODIUM_TETRABORATE_PENTAHYDRATE, 1000 * 4 * 10.81 / 291.3),
+        ],
+    )
+    def test_multiplier(self, chemical, ppm_per_gram_per_liter):
+        """Multipliers match the chemical formula (baking soda allows for purity)."""
+        expected = ppm_per_gram_per_liter * 28.3495 / LITERS_PER_GALLON
+        assert CHEMICALS[chemical].multiplier == pytest.approx(expected, rel=0.05)
+
+    def test_doses(self):
+        """Doses match PoolMath for a 15,000 gallon pool."""
+        assert calculate_alkalinity_dose(60, 80, GALLONS).amount == pytest.approx(70.44)
+        assert calculate_calcium_dose(200, 300, GALLONS).amount == pytest.approx(294.19)
+        assert calculate_cya_dose(30, 50, GALLONS).amount == pytest.approx(40.06)
+        liquid = calculate_cya_dose(30, 50, GALLONS, ChemicalType.CYA_LIQUID)
+        assert liquid.amount == pytest.approx(103.81)
+        salt = calculate_salt_dose(2800, 3200, GALLONS)
+        assert (salt.amount, salt.unit) == (50.2, "lbs")
+
+    @pytest.mark.parametrize(
+        ("chemical", "fl_oz_per_oz"),
+        [
+            (ChemicalType.DICHLOR, 0.9351),
+            (ChemicalType.CAL_HYPO_73, 0.9352),
+            (ChemicalType.DRY_ACID, 0.6657),
+            (ChemicalType.SODA_ASH, 0.8715),
+            (ChemicalType.BORAX, 0.9586),
+            (ChemicalType.CALCIUM_CHLORIDE_DIHYDRATE, 1.148),
+            (ChemicalType.CALCIUM_CHLORIDE_ANHYDROUS, 0.7988),
+            (ChemicalType.CYA_GRANULAR, 1.042),
+        ],
+    )
+    def test_volume_factors(self, chemical, fl_oz_per_oz):
+        """Volume conversions match PoolMath."""
+        assert CHEMICALS[chemical].volume_factor == fl_oz_per_oz
+
+
+class TestInputValidation:
+    """Unusable readings never turn into a dose."""
+
+    @pytest.mark.parametrize("bad", [float("nan"), float("inf"), -1.0])
+    @pytest.mark.parametrize(
+        "dose",
+        [
+            calculate_alkalinity_dose,
+            calculate_borate_dose,
+            calculate_calcium_dose,
+            calculate_chlorine_dose,
+            calculate_cya_dose,
+            calculate_salt_dose,
+        ],
+    )
+    def test_bad_values(self, dose, bad):
+        """Bad readings, targets and volumes are rejected."""
+        for args in ((bad, 50, GALLONS), (10, bad, GALLONS), (10, 50, bad), (10, 50, 0)):
+            with pytest.raises(ValidationError):
+                dose(*args)
+
+    @pytest.mark.parametrize("bad", [float("nan"), float("inf"), -1.0])
+    def test_bad_ph_dose_values(self, bad):
+        """Bad pH dose inputs are rejected."""
+        for args in ((bad, 7.5, GALLONS, 80), (7.8, bad, GALLONS, 80), (7.8, 7.5, GALLONS, bad)):
+            with pytest.raises(ValidationError):
+                calculate_ph_dose(*args)
+        with pytest.raises(ValidationError):
+            calculate_ph_dose(7.8, 7.5, GALLONS, 80, borates=bad)
+
+
+class TestTargetFC:
+    """FC targets from PoolMath's CalcSUG."""
+
+    @pytest.mark.parametrize(
+        ("cya", "is_swg", "expected"),
+        [(30, False, (5, 6)), (50, False, (7, 8)), (70, True, (6, 10)), (0, False, (3, 3))],
+    )
+    def test_matches_poolmath(self, cya, is_swg, expected):
+        """Target range matches PoolMath."""
+        assert calculate_target_fc(cya, is_swg=is_swg) == expected
 
 
 class TestOtherReferences:
@@ -183,6 +307,12 @@ class TestOtherReferences:
     def test_round_pool(self):
         """Round pool volume matches PoolMath."""
         assert calculate_pool_volume(PoolShape.ROUND, 18, 18, 4) == pytest.approx(7614.2, abs=0.1)
+
+    def test_oval_side_order(self):
+        """Swapping length and width doesn't change an oval pool."""
+        volume = calculate_pool_volume(PoolShape.OVAL, 30, 15, 5)
+        assert volume == pytest.approx(15025, abs=1)
+        assert calculate_pool_volume(PoolShape.OVAL, 15, 30, 5) == volume
 
     @pytest.mark.parametrize(
         ("hardness", "factor"),
@@ -204,26 +334,65 @@ class TestOtherReferences:
 
 
 class TestPredictions:
-    """Predicted effects."""
+    """Predicted effects.
+
+    The equilibrium values come from a separately written carbonate/borate/CYA solver
+    (pK1 6.30, pK2 10.25, borate 9.11, CYA 6.83, no CO2 exchange).
+    """
+
+    # 30 ppm of borates in 15,000 gallons, and the acid the dosing note asks for
+    BORAX = (ChemicalType.BORAX_BORATE, 529.87)
+    TETRABORATE = (ChemicalType.SODIUM_TETRABORATE_PENTAHYDRATE, 404.79)
+    BORAX_ACID = (ACID, 252.5)
+
+    @pytest.mark.parametrize(
+        ("additions", "expected"),
+        [
+            ([BORAX], 8.99),
+            ([TETRABORATE], 8.99),
+            ([BORAX, BORAX_ACID], 7.51),
+            ([BORAX_ACID, BORAX], 7.51),
+            ([(ChemicalType.SODA_ASH, 50)], 8.99),
+            ([(ACID, 300)], 4.8),
+        ],
+    )
+    def test_matches_equilibrium(self, additions, expected):
+        """Predicted pH matches an independent equilibrium calculation."""
+        after = predict_multiple_effects(make_water(cyanuric_acid=0), additions, GALLONS)
+        assert after.ph == pytest.approx(expected, abs=0.1)
+
+    def test_recommended_acid_after_borax_is_enough(self):
+        """Following the borax note doesn't lead to another big acid dose."""
+        additions = [self.BORAX, self.BORAX_ACID]
+        after = predict_multiple_effects(make_water(), additions, GALLONS)
+        assert after.ph == pytest.approx(7.5, abs=0.1)
+
+    def test_nothing_added_changes_nothing(self):
+        """Zero ounces leaves every value as it was."""
+        water = make_water(borates=30)
+        for chemical in CHEMICALS:
+            assert predict_effect(water, chemical, 0, GALLONS) == water
 
     @given(
         current=st.floats(7.0, 8.2),
         target=st.floats(7.2, 7.8),
-        ta=st.floats(50, 180),
-        borates=st.sampled_from([0, 30, 50]),
+        ta=st.floats(60, 180),
+        cya=st.sampled_from([0, 30, 50, 80]),
     )
-    def test_ph_dose_reaches_target(self, current, target, ta, borates):
-        """The recommended dose gets close to the target pH and doesn't overshoot it.
+    def test_ph_dose_is_close_to_target(self, current, target, ta, cya):
+        """The recommended dose moves pH the right way and doesn't go far past the target.
 
-        PoolMath's dose uses the buffering at the midpoint pH, so big changes land short.
+        PoolMath's formula ignores CYA, so it can't agree exactly with the equilibrium.
+        Big corrections fall short, which is safe: retest and dose again.
         """
-        dose = calculate_ph_dose(current, target, GALLONS, ta, borates=borates)
-        water = make_water(ph=current, total_alkalinity=ta, borates=borates)
+        dose = calculate_ph_dose(current, target, GALLONS, ta)
+        water = make_water(ph=current, total_alkalinity=ta, cyanuric_acid=cya)
         after = predict_effect(water, dose.chemical.chemical_type, dose.amount, GALLONS)
-        change = abs(target - current)
-        progress = abs(after.ph - current)
-        assert progress <= change + 0.02
-        assert progress >= 0.75 * change - 0.02
+        direction = 1 if target > current else -1
+        overshoot = (after.ph - target) * direction
+        progress = (after.ph - current) * direction
+        assert overshoot <= 0.3
+        assert progress >= 0.4 * abs(target - current) - 0.02
 
     @pytest.mark.parametrize("chemical", sorted(ACID_TYPES))
     def test_acid_lowers_ph_and_ta(self, chemical):
@@ -232,11 +401,25 @@ class TestPredictions:
         assert after.ph < 7.5
         assert after.total_alkalinity < 80
 
-    def test_acid_overdose_is_not_hidden(self):
-        """Using up all alkalinity is predicted as strongly acidic water."""
-        after = predict_effect(make_water(), ACID, 320, GALLONS)
-        assert after.total_alkalinity == 0
-        assert after.ph <= 4.5
+    def test_acid_in_unbuffered_water(self):
+        """Without alkalinity, a little acid is predicted to lower pH a lot."""
+        water = make_water(total_alkalinity=0, cyanuric_acid=0, ph=7)
+        assert predict_effect(water, ACID, 16, GALLONS).ph < 4.5
+
+    @pytest.mark.parametrize(
+        ("chemical", "ph", "cya"),
+        [(ChemicalType.TRICHLOR, 7.3, 52), (ChemicalType.DICHLOR, 7.41, 52)],
+    )
+    def test_stabilized_chlorine(self, chemical, ph, cya):
+        """8 oz lowers pH and raises CYA by about what PoolMath's effects calculator shows."""
+        after = predict_effect(make_water(), chemical, 8, GALLONS)
+        assert after.ph == pytest.approx(ph, abs=0.05)
+        assert after.cyanuric_acid == cya
+
+    def test_bleach_salt(self):
+        """A gallon of 12.5% chlorine adds about 1.6 ppm salt per ppm FC."""
+        after = predict_effect(make_water(), ChemicalType.BLEACH_12_5, 128, 10000)
+        assert after.salt == pytest.approx(21, abs=1)
 
     @pytest.mark.parametrize(
         "chemical", [c for c, d in CHEMICALS.items() if d.affects == "free_chlorine"]

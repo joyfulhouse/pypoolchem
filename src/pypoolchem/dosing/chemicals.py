@@ -408,7 +408,6 @@ CHEMICALS: dict[ChemicalType, Chemical] = {
         name="Sodium Tetraborate Pentahydrate (ProTeam Supreme)",
         multiplier=1111.69,
         unit="oz",
-        volume_factor=0.5296,
         affects="borates",
         secondary_effects={"ph": 166.8, "total_alkalinity": 2548.89},  # Raises pH
     ),

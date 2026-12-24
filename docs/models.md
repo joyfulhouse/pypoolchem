@@ -225,12 +225,12 @@ chemical.name           # "Bleach 12.5%"
 chemical.multiplier     # 977.9...
 chemical.unit           # "fl_oz"
 chemical.affects        # "free_chlorine"
-chemical.secondary_effects  # {} (none for bleach)
+chemical.secondary_effects  # {"salt": ...}
 ```
 
 ### Chemical Types
 
-See [Chemical Dosing](dosing.md) for the complete list of 32 supported chemicals.
+See [Chemical Dosing](dosing.md) for the complete list of 30 supported chemicals.
 
 ## DosingResult
 

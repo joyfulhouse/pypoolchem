@@ -14,7 +14,7 @@ Python library for swimming pool and spa water chemistry calculations.
 
 pypoolchem provides precise water chemistry calculations for swimming pools and
 spas. It calculates water balance indices (CSI and LSI), generates accurate
-chemical dosing recommendations for 32 supported chemicals, and predicts how
+chemical dosing recommendations for 30 supported chemicals, and predicts how
 adding a chemical will change your water before you add it.
 
 ## Features
@@ -22,7 +22,7 @@ adding a chemical will change your water before you add it.
 - **Water Balance Indices**: Calculate CSI (Calcium Saturation Index) and LSI
   (Langelier Saturation Index) to determine if water is corrosive, balanced, or
   scale-forming.
-- **Chemical Dosing**: Precise doses for 32 chemicals including chlorine, pH
+- **Chemical Dosing**: Precise doses for 30 chemicals including chlorine, pH
   adjusters, alkalinity, calcium, stabilizer, salt, and borates.
 - **Effect Predictions**: Predict how adding a chemical will affect water
   chemistry before you add it.
@@ -112,7 +112,7 @@ Full API reference lives in [docs/](docs/). Key entry points:
 | `predict_effect(water, chemical_type, ...)` | Predict chemistry change |
 | `get_target_ranges(pool_type)` | Target ranges by pool type |
 | `calculate_pool_volume(shape, ...)` | Pool volume from dimensions |
-| `ChemicalType` | Enum of all 32 supported chemicals |
+| `ChemicalType` | Enum of all 30 supported chemicals |
 
 ## Development
 

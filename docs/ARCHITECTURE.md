@@ -16,7 +16,7 @@ contexts.
 | `pypoolchem.models` | Immutable Pydantic data models (`WaterChemistry`, `Pool`, `Chemical`, `DosingResult`, `TargetRanges`) |
 | `pypoolchem.chemistry` | Water balance calculations (CSI, LSI, ionic strength, carbonate alkalinity corrections) |
 | `pypoolchem.chemistry.fc_cya` | FC/CYA relationship calculations (min, target, shock FC) |
-| `pypoolchem.dosing` | Chemical dosing calculations for all 32 supported chemicals |
+| `pypoolchem.dosing` | Chemical dosing calculations for all 30 supported chemicals |
 | `pypoolchem.effects` | Effect prediction (simulate chemistry change before adding a chemical) |
 | `pypoolchem.targets` | Pre-configured target ranges by pool type (Traditional, SWG, Spa) |
 | `pypoolchem.volume` | Pool volume calculation from shape and dimensions |
@@ -40,6 +40,6 @@ addition.
   readings and device communication are the responsibility of the caller
   (e.g., the [Pool Chem](https://github.com/joyfulhouse/ha-poolchem) Home
   Assistant integration).
-- **32 chemicals** — the `ChemicalType` enum enumerates all supported
+- **30 chemicals** — the `ChemicalType` enum enumerates all supported
   chemicals with their active-ingredient concentrations and unit weights baked
   in, so callers never need to supply chemical constants.

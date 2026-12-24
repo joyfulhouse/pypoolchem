@@ -4,32 +4,38 @@ Given a chemical addition, calculate the expected change in water chemistry.
 This allows users to see what will happen before actually adding chemicals.
 """
 
+from pypoolchem.chemistry.equilibrium import predict_equilibrium_ph
 from pypoolchem.chemistry.factors import calculate_ph_buffer_factor
-from pypoolchem.dosing.chemicals import ACID_TYPES, ChemicalType, get_chemical
+from pypoolchem.dosing.chemicals import ChemicalType, get_chemical
 from pypoolchem.models.water import WaterChemistry
 
-# Total alkalinity is defined by titrating with acid to about this pH
-_TA_ENDPOINT_PH = 4.5
+# Carbonate added per unit of alkalinity (Na2CO3 has one carbonate per two charges)
+_CARBONATE_PER_ALKALINITY: dict[ChemicalType, float] = {
+    ChemicalType.SODA_ASH: 0.5,
+    ChemicalType.BAKING_SODA: 1.0,
+}
+
 _PH_STEPS = 100
 
 
-def _predict_ph(ph: float, demand: float, total_alkalinity: float, borates: float) -> float:
-    """Predict pH after an acid or base addition.
+def _predict_chlorine_ph(water: WaterChemistry, demand: float) -> float:
+    """Predict pH after adding an acidic chlorine product (trichlor, dichlor, gas).
 
-    This is the inverse of the pH dosing formula. The buffering changes with pH, so the
-    addition is applied in small steps.
+    Their pH effect includes acid formed later, when the chlorine is used up. That is not an
+    equilibrium with the water as it is now, so this uses PoolMath's measured effect with the
+    buffering from the pH dosing formula, in small steps because buffering changes with pH.
 
     Args:
-        ph: Current pH.
-        demand: (oz / gallons) * pH multiplier. Negative for acids.
-        total_alkalinity: Total alkalinity in ppm before the addition.
-        borates: Borate level in ppm before the addition.
+        water: Water before the addition.
+        demand: (oz / gallons) * pH multiplier. Negative because these lower pH.
 
     Returns:
         Predicted pH.
     """
+    ph = water.ph
     for _ in range(_PH_STEPS):
-        ph += demand / _PH_STEPS / calculate_ph_buffer_factor(ph, total_alkalinity, borates)
+        factor = calculate_ph_buffer_factor(ph, water.total_alkalinity, water.borates)
+        ph += demand / _PH_STEPS / factor
     return ph
 
 
@@ -47,8 +53,9 @@ def predict_effect(
     Formula for each effect:
         new_value = current_value + (amount_oz / pool_gallons) * multiplier
 
-    pH also depends on how strongly the water is buffered, so it uses the inverse of the
-    pH dosing formula instead. It is an estimate for normal pool pH (about 6.8-8.2).
+    pH also depends on how strongly the water is buffered, so it is predicted from the
+    carbonate, CYA and borate equilibrium instead. It describes the water right after
+    mixing; afterwards pH usually drifts up as CO2 escapes.
 
     Args:
         water: Current water chemistry.
@@ -82,15 +89,13 @@ def predict_effect(
 
     # Calculate effect multiplier
     effect_factor = amount_oz / pool_gallons
-    ph_multiplier = 0.0
 
     # Apply primary effect
     match chemical.affects:
         case "free_chlorine":
             new_fc += effect_factor * chemical.multiplier
         case "ph":
-            sign = -1 if chemical_type in ACID_TYPES else 1
-            ph_multiplier += sign * chemical.multiplier
+            pass  # Follows from the alkalinity change below
         case "total_alkalinity":
             new_ta += effect_factor * chemical.multiplier
         case "calcium_hardness":
@@ -107,8 +112,6 @@ def predict_effect(
         match param:
             case "free_chlorine":
                 new_fc += effect_factor * multiplier
-            case "ph":
-                ph_multiplier += multiplier
             case "total_alkalinity":
                 # Negative multiplier means it lowers TA
                 new_ta += effect_factor * multiplier
@@ -121,13 +124,22 @@ def predict_effect(
             case "borates":
                 new_borates += effect_factor * multiplier
 
-    if ph_multiplier:
-        new_ph = _predict_ph(
-            water.ph, effect_factor * ph_multiplier, water.total_alkalinity, water.borates
+    if chemical.affects == "free_chlorine":
+        ph_multiplier = chemical.secondary_effects.get("ph", 0)
+        if ph_multiplier:
+            new_ph = _predict_chlorine_ph(water, effect_factor * ph_multiplier)
+    else:
+        alkalinity_added = new_ta - water.total_alkalinity
+        new_ph = predict_equilibrium_ph(
+            water.ph,
+            water.total_alkalinity,
+            water.cyanuric_acid,
+            water.borates,
+            alkalinity_added=alkalinity_added,
+            carbonate_added=alkalinity_added * _CARBONATE_PER_ALKALINITY.get(chemical_type, 0),
+            cyanuric_acid_added=new_cya - water.cyanuric_acid,
+            borates_added=new_borates - water.borates,
         )
-    if new_ta <= 0 < water.total_alkalinity:
-        # The acid used up all the alkalinity, which by definition means pH is this low
-        new_ph = min(new_ph, _TA_ENDPOINT_PH)
 
     # Clamp values to reasonable ranges
     new_fc = max(0, new_fc)

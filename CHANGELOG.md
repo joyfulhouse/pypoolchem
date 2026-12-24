@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.2.0] - 2026-12-23
 
 **Upgrade recommended for everyone.** Version 0.1.x returned wrong amounts for several
-chemicals. The formulas now match the [PoolMath web calculator](https://www.troublefreepool.com/calc.html)
+chemicals. The dosing formulas now match the [PoolMath web calculator](https://www.troublefreepool.com/calc.html)
 they were based on, and were checked separately against basic chemistry. Expect most acid, soda ash,
 borax and chlorine doses to change. Always retest your water before and after adding chemicals.
 
@@ -27,13 +27,20 @@ borax and chlorine doses to change. Always retest your water before and after ad
 - **Boric acid no longer asks for muriatic acid**, which it doesn't need. Borax and tetraborate, which do
   need it, now show the right amount.
 - **Volumes in cups were 8 times too large** because fluid ounces were labelled as cups. The conversions
-  for borax, boric acid and tetraborate were also mixed up. Trichlor no longer has a volume.
+  for borax and boric acid were also swapped. Trichlor and tetraborate no longer have a volume, because
+  there is no reliable figure for them.
 - **pH predictions were wrong.** `predict_effect` showed acid raising pH, and all pH changes were about
-  100 times too small. Predictions now use the same formula as the dosing functions. Salt, calcium and alkalinity side
-  effects were also corrected for several chemicals.
+  100 times too small. pH is now predicted from the carbonate, CYA and borate chemistry. Salt, calcium and
+  alkalinity side effects were also corrected for several chemicals.
 - **LSI was 0.4 too high**, so corrosive water could look balanced. The calcium factor is now
   `log10(CH) - 0.4`, as in published LSI tables. CSI was not affected.
 - **Round pool volume was 27% too large**, which made every dose based on it too large.
+- **FC targets were lower than PoolMath's.** At CYA 50 the target range is now 7-8 ppm instead of 6-8. For
+  salt water generator pools at CYA 70 it is 6-10 instead of a single value of 5. Minimum and shock levels
+  are unchanged.
+- Oval pool volume was too small, or even negative, when the length was shorter than the width.
+- Dosing functions raise `ValidationError` for negative or non-numeric (NaN) readings instead of returning
+  a dose.
 - 20% muriatic acid was labelled 22° Baumé. That is 34.6% acid, which now has the label.
 - `calculate_water_replacement` now raises `CalculationError` when the fill water is above the target,
   instead of returning more than 100%.
@@ -41,6 +48,7 @@ borax and chlorine doses to change. Always retest your water before and after ad
 
 ### Added
 
+- A note warning to add acid carefully when TA is below 50 ppm.
 - `interpret_csi` and `interpret_lsi` can be imported from `pypoolchem`, as the README shows.
 
 ## [0.1.1] - 2025-12-02

@@ -28,10 +28,10 @@ water = WaterChemistry(
 )
 
 csi = calculate_csi(water)
-print(f"CSI: {csi:.2f}")  # CSI: -0.08
+print(f"CSI: {csi:.2f}")  # CSI: -0.30
 
 interpretation = interpret_csi(csi)
-print(interpretation)  # "Balanced (ideal)"
+print(interpretation)  # "Slightly corrosive (may cause slow corrosion)"
 ```
 
 #### CSI Formula
@@ -281,12 +281,14 @@ print(f"FC adequate: {adequate}")  # True
 | CYA (ppm) | Min FC | Target FC | Shock FC |
 |-----------|--------|-----------|----------|
 | 0 | 1 | 3 | 10 |
-| 30 | 3 | 4-6 | 12 |
-| 40 | 4 | 5-7 | 16 |
-| 50 | 4 | 6-8 | 20 |
-| 60 | 5 | 7-9 | 24 |
-| 70 | 6 | 8-10 | 28 |
-| 80 | 7 | 9-11 | 32 |
+| 30 | 2 | 5-6 | 12 |
+| 40 | 3 | 6-7 | 16 |
+| 50 | 4 | 7-8 | 20 |
+| 60 | 5 | 8-9 | 24 |
+| 70 | 5 | 9-10 | 28 |
+| 80 | 6 | 10-11 | 31 |
+
+These are for pools without a salt water generator.
 
 ## Error Handling
 

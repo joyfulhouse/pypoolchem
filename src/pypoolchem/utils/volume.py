@@ -62,7 +62,8 @@ def calculate_pool_volume(
         case PoolShape.RECTANGULAR:
             cubic_feet = length_ft * width_ft * avg_depth_ft
         case PoolShape.OVAL:
-            # Formula accounts for the curved ends of an oval
+            # Formula accounts for the curved ends of an oval, which are on the short sides
+            length_ft, width_ft = max(length_ft, width_ft), min(length_ft, width_ft)
             cubic_feet = (length_ft * width_ft - 0.214602 * width_ft * width_ft) * avg_depth_ft
         case PoolShape.ROUND:
             # For round pools, length is the diameter, width is ignored

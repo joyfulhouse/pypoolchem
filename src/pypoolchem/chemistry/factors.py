@@ -151,8 +151,8 @@ def calculate_ph_buffer_factor(
         carbonate = (192.1626 - 60.1221*pH + 6.0752*pH^2 - 0.1943*pH^3) * (TA + 13.91) / 114.6
         borate = (-5.476259 + 2.414292*pH - 0.355882*pH^2 + 0.01755*pH^3) * Borates
 
-    The polynomials are only meaningful for pool water, so pH is limited to 6-9 here,
-    the same range PoolMath accepts.
+    The polynomials are only meaningful for pool water, so pH is limited to 6-9 here.
+    Borates don't buffer at low pH, where their polynomial would go below zero.
 
     Args:
         ph: Water pH. For a dose, use the midpoint of current and target pH.
@@ -176,7 +176,7 @@ def calculate_ph_buffer_factor(
         / 114.6
     )
     borate = (-5.476259 + 2.414292 * ph - 0.355882 * ph**2 + 0.01755 * ph**3) * borates
-    return carbonate + borate
+    return carbonate + max(0.0, borate)
 
 
 def calculate_alkalinity_factor(alkalinity: float) -> float:

@@ -45,9 +45,9 @@ The prediction uses each chemical's effect multipliers:
 new_value = current_value + (amount_oz / pool_gallons) * multiplier
 ```
 
-pH is different because it depends on how strongly the water is buffered. It uses the inverse of the pH
-dosing formula, so a recommended dose is predicted to land close to the target pH. For big changes it
-lands short, because the dosing formula uses the buffering at the midpoint pH. Retest and dose again.
+pH is different because it depends on how strongly the water is buffered. It is calculated from the
+carbonate, CYA and borate equilibrium of the water right after mixing. The dosing functions use PoolMath's
+simpler formula, so a recommended dose is predicted to land near the target pH, not exactly on it.
 
 For chemicals with secondary effects (like trichlor which raises CYA while adding chlorine), all effects are calculated.
 
@@ -159,11 +159,11 @@ for chemical_type in options:
 | Chemical | Primary | Secondary Effects |
 |----------|---------|-------------------|
 | Bleach (all %) | +FC | +Salt |
-| Trichlor | +FC | +CYA, -pH |
-| Dichlor | +FC | +CYA, -pH |
+| Trichlor | +FC | +CYA, -pH, +Salt |
+| Dichlor | +FC | +CYA, -pH, +Salt |
 | Cal-Hypo | +FC | +CH, +Salt |
 | Lithium Hypo | +FC | +Salt |
-| Chlorine Gas | +FC | -pH |
+| Chlorine Gas | +FC | -pH, +Salt |
 
 ### pH Adjusters
 
@@ -180,7 +180,7 @@ for chemical_type in options:
 |----------|---------|-------------------|
 | Baking Soda | +TA | Slight +pH |
 | Calcium Chloride | +CH | None |
-| CYA (Granular/Liquid) | +CYA | Slight -pH |
+| CYA (Granular/Liquid) | +CYA | -pH |
 | Pool Salt | +Salt | None |
 | Boric Acid | +Borates | Slight -pH |
 | Borax (for borates) | +Borates | +pH, +TA |
@@ -188,7 +188,7 @@ for chemical_type in options:
 
 ## Limitations
 
-1. **Simplified pH model** - pH effects are estimates for normal pool water (pH about 6.8 to 8.2). Actual changes also depend on CO2 loss and other buffers. Don't use them to judge large overdoses.
+1. **No CO2 loss** - pH is predicted for the moment after mixing. Afterwards it usually rises as CO2 escapes. For trichlor, dichlor and chlorine gas, pH is a rougher estimate that includes the acid formed when the chlorine is used up.
 
 2. **No time factor** - Predictions assume instantaneous mixing. Real pools take time to circulate.
 

@@ -34,17 +34,17 @@ print(f"Add {result.amount:.1f} {result.unit}")
 
 | ChemicalType | Name | Primary Effect | Secondary Effects |
 |--------------|------|----------------|-------------------|
-| `BLEACH_6` | Bleach 6% | FC | None |
-| `BLEACH_8_25` | Bleach 8.25% | FC | None |
-| `BLEACH_10` | Bleach 10% | FC | None |
-| `BLEACH_12_5` | Bleach 12.5% | FC | None |
+| `BLEACH_6` | Bleach 6% | FC | Raises salt |
+| `BLEACH_8_25` | Bleach 8.25% | FC | Raises salt |
+| `BLEACH_10` | Bleach 10% | FC | Raises salt |
+| `BLEACH_12_5` | Bleach 12.5% | FC | Raises salt |
 | `TRICHLOR` | Trichlor 90% | FC | Raises CYA, lowers pH |
 | `DICHLOR` | Dichlor 56% | FC | Raises CYA, lowers pH |
 | `CAL_HYPO_48` | Cal-Hypo 48% | FC | Raises CH |
 | `CAL_HYPO_53` | Cal-Hypo 53% | FC | Raises CH |
 | `CAL_HYPO_65` | Cal-Hypo 65% | FC | Raises CH |
 | `CAL_HYPO_73` | Cal-Hypo 73% | FC | Raises CH |
-| `LITHIUM_HYPO` | Lithium Hypochlorite 35% | FC | None |
+| `LITHIUM_HYPO` | Lithium Hypochlorite 35% | FC | Raises salt |
 | `CHLORINE_GAS` | Chlorine Gas | FC | Lowers pH |
 
 ### Chlorine Comparison
@@ -53,7 +53,7 @@ For raising FC by 3 ppm in a 15,000 gallon pool:
 
 | Chemical | Amount | Unit | Notes |
 |----------|--------|------|-------|
-| Bleach 6% | 93.5 | fl_oz | Cheapest, no side effects |
+| Bleach 6% | 93.5 | fl_oz | Adds only salt |
 | Bleach 12.5% | 46.0 | fl_oz | Most common |
 | Trichlor | 6.6 | oz | Also adds CYA |
 | Cal-Hypo 73% | 8.3 | oz | Also adds calcium |
@@ -81,7 +81,8 @@ print(f"Add {result.amount:.1f} {result.unit} of {result.chemical.name}")
 ```
 
 If the chemical you choose would move pH away from the target (for example acid when pH is already
-low), the amount is 0 and `result.notes` explains why.
+low), the amount is 0 and `result.notes` explains why. Check `result.notes` even when there is a dose: it
+also warns about acid when TA is below 50 ppm.
 
 ### Raising pH
 
