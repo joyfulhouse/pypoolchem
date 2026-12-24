@@ -5,16 +5,25 @@ All formulas are derived from the TroubleFreePool PoolMath calculator.
 Base formula for most chemicals:
     dose_oz = (target - current) * pool_gallons / multiplier
 
-pH adjustment is more complex and depends on temperature, TA, and borates.
+pH adjustment is more complex and depends on the pH itself, TA, and borates.
 """
 
 from pydantic import BaseModel, Field
 
+from pypoolchem.chemistry.constants import FL_OZ_PER_CUP
+from pypoolchem.chemistry.factors import calculate_ph_buffer_factor
 from pypoolchem.dosing.chemicals import (
+    ACID_TYPES,
+    BORATE_ACID_FACTORS,
     Chemical,
     ChemicalType,
     get_chemical,
 )
+from pypoolchem.exceptions import CalculationError
+from pypoolchem.utils.validators import validate_inputs
+
+# Below this TA the pH dose formula tends to overshoot (lowest TA minimum in the target ranges)
+_LOW_TA = 50
 
 
 class DosingResult(BaseModel, frozen=True):
@@ -40,61 +49,19 @@ class DosingResult(BaseModel, frozen=True):
     notes: str | None = Field(default=None, description="Additional notes")
 
 
-def _calculate_ph_adjustment_factor(
-    temperature_f: float,
-    total_alkalinity: float,
-) -> float:
-    """Calculate the pH adjustment factor based on temperature and TA.
-
-    Formula:
-        temp = (temperature_f - 60) / 20
-        adj = (192.1626 - 60.1221*temp + 6.0752*temp^2 - 0.1943*temp^3) * (TA + 13.91) / 114.6
+def _volume_in_cups(chemical: Chemical, amount: float) -> tuple[float | None, str | None]:
+    """Convert a weight in ounces to US cups for chemicals measured by volume.
 
     Args:
-        temperature_f: Water temperature in Fahrenheit.
-        total_alkalinity: Total alkalinity in ppm.
+        chemical: The chemical being dosed.
+        amount: Weight in ounces.
 
     Returns:
-        pH adjustment factor.
+        Tuple of (cups, "cups"), or (None, None) if there is no volume equivalent.
     """
-    # Normalize temperature
-    temp = (temperature_f - 60) / 20
-
-    # Calculate adjustment factor
-    return (
-        (192.1626 - 60.1221 * temp + 6.0752 * temp**2 - 0.1943 * temp**3)
-        * (total_alkalinity + 13.91)
-        / 114.6
-    )
-
-
-def _calculate_borate_correction(
-    temperature_f: float,
-    borates: float,
-    ph_change: float,
-) -> float:
-    """Calculate the borate correction for pH adjustment.
-
-    Formula:
-        temp = (temperature_f - 60) / 20
-        extra = (-5.476259 + 2.414292*temp - 0.355882*temp^2 + 0.01755*temp^3) * Borate * ph_change
-
-    Args:
-        temperature_f: Water temperature in Fahrenheit.
-        borates: Borate level in ppm.
-        ph_change: The desired pH change.
-
-    Returns:
-        Borate correction factor.
-    """
-    if borates <= 0:
-        return 0.0
-
-    temp = (temperature_f - 60) / 20
-
-    return (
-        (-5.476259 + 2.414292 * temp - 0.355882 * temp**2 + 0.01755 * temp**3) * borates * ph_change
-    )
+    if not chemical.volume_factor:
+        return None, None
+    return round(amount * chemical.volume_factor / FL_OZ_PER_CUP, 2), "cups"
 
 
 def calculate_chlorine_dose(
@@ -114,11 +81,15 @@ def calculate_chlorine_dose(
     Returns:
         DosingResult with amount to add.
 
+    Raises:
+        ValidationError: If a reading, target or the volume is not a usable number.
+
     Example:
         >>> result = calculate_chlorine_dose(2.0, 5.0, 15000)
         >>> print(f"Add {result.amount:.1f} {result.unit}")
     """
     chemical = get_chemical(chemical_type)
+    validate_inputs(pool_gallons, current_fc=current_fc, target_fc=target_fc)
     fc_change = target_fc - current_fc
 
     if fc_change <= 0:
@@ -129,22 +100,15 @@ def calculate_chlorine_dose(
             notes="FC is already at or above target",
         )
 
-    # For bleach, use the formula: (FC_change * gallons) / multiplier
-    # The multiplier for bleach is based on concentration
     amount = (fc_change * pool_gallons) / chemical.multiplier
 
-    # Calculate volume if applicable
-    amount_volume = None
-    volume_unit = None
-    if chemical.volume_factor:
-        amount_volume = amount * chemical.volume_factor
-        volume_unit = "cups" if chemical.unit == "oz" else chemical.unit
+    amount_volume, volume_unit = _volume_in_cups(chemical, amount)
 
     return DosingResult(
         chemical=chemical,
         amount=round(amount, 2),
         unit=chemical.unit,
-        amount_volume=round(amount_volume, 2) if amount_volume else None,
+        amount_volume=amount_volume,
         volume_unit=volume_unit,
     )
 
@@ -154,7 +118,7 @@ def calculate_ph_dose(
     target_ph: float,
     pool_gallons: float,
     total_alkalinity: float,
-    temperature_f: float = 80,
+    temperature_f: float = 80,  # noqa: ARG001 - Kept for compatibility
     borates: float = 0,
     *,
     raise_ph: bool | None = None,
@@ -162,26 +126,39 @@ def calculate_ph_dose(
 ) -> DosingResult:
     """Calculate pH adjustment dose.
 
-    pH adjustment is complex because it depends on temperature, TA, and borates.
-    The function automatically determines whether to raise or lower pH.
+    pH adjustment is complex because the dose depends on the pH range, TA, and borates.
+    The function automatically determines whether to raise or lower pH. If the chosen
+    chemical would move pH away from the target, the amount is 0 and the notes say why.
 
     Args:
         current_ph: Current pH level.
         target_ph: Target pH level.
         pool_gallons: Pool volume in US gallons.
         total_alkalinity: Total alkalinity in ppm.
-        temperature_f: Water temperature in Fahrenheit.
+        temperature_f: Not used. The dose does not depend on temperature; the parameter
+            is kept so existing callers keep working.
         borates: Borate level in ppm (affects pH buffering).
-        raise_ph: Force raising (True) or lowering (False) pH.
+        raise_ph: Pick the default chemical for raising (True) or lowering (False) pH.
         chemical_type: Specific chemical to use (auto-selected if None).
 
     Returns:
         DosingResult with amount to add.
 
+    Raises:
+        CalculationError: If chemical_type is not a pH adjustment chemical.
+        ValidationError: If a reading, target or the volume is not a usable number.
+
     Example:
         >>> result = calculate_ph_dose(7.8, 7.5, 15000, 80)
         >>> print(f"Add {result.amount:.1f} {result.unit} of {result.chemical.name}")
     """
+    validate_inputs(
+        pool_gallons,
+        current_ph=current_ph,
+        target_ph=target_ph,
+        total_alkalinity=total_alkalinity,
+        borates=borates,
+    )
     ph_change = target_ph - current_ph
 
     # Determine direction
@@ -193,6 +170,8 @@ def calculate_ph_dose(
         chemical_type = ChemicalType.SODA_ASH if raise_ph else ChemicalType.MURIATIC_ACID_31_45
 
     chemical = get_chemical(chemical_type)
+    if chemical.affects != "ph":
+        raise CalculationError(f"{chemical.name} is not a pH adjustment chemical")
 
     if abs(ph_change) < 0.01:
         return DosingResult(
@@ -202,42 +181,46 @@ def calculate_ph_dose(
             notes="pH is already at target",
         )
 
-    # Calculate adjustment factor
-    adj = _calculate_ph_adjustment_factor(temperature_f, total_alkalinity)
+    # Never return a dose that would move pH away from the target
+    is_acid = chemical_type in ACID_TYPES
+    if is_acid and ph_change > 0:
+        return DosingResult(
+            chemical=chemical,
+            amount=0,
+            unit=chemical.unit,
+            notes="pH is below target. Acid would lower it further; raise pH with aeration, "
+            "soda ash, or borax.",
+        )
+    if not is_acid and ph_change < 0:
+        return DosingResult(
+            chemical=chemical,
+            amount=0,
+            unit=chemical.unit,
+            notes=f"pH is above target. {chemical.name} would raise it further; "
+            "lower pH with acid.",
+        )
 
-    # Calculate base delta
-    delta = ph_change * adj
+    buffer_factor = calculate_ph_buffer_factor(
+        (current_ph + target_ph) / 2, total_alkalinity, borates
+    )
+    amount = abs(ph_change) * buffer_factor * pool_gallons / chemical.multiplier
 
-    # Calculate borate correction
-    extra = _calculate_borate_correction(temperature_f, borates, ph_change)
+    amount_volume, volume_unit = _volume_in_cups(chemical, amount)
 
-    # Calculate dose based on chemical
-    if raise_ph:
-        # Raising pH with soda ash or borax
-        amount = (delta / chemical.multiplier) + (extra / chemical.multiplier)
-        amount = abs(amount)
-    else:
-        # Lowering pH with acid
-        # Acid multipliers are positive, but delta is negative
-        amount = (delta / -chemical.multiplier) + (extra / -chemical.multiplier)
-        amount = abs(amount)
-
-    # Scale by pool volume (the formulas above are for 10,000 gallons)
-    amount = amount * pool_gallons / 10000
-
-    # Calculate volume if applicable
-    amount_volume = None
-    volume_unit = None
-    if chemical.volume_factor:
-        amount_volume = amount * chemical.volume_factor
-        volume_unit = "cups" if chemical.unit == "oz" else chemical.unit
+    notes = None
+    if is_acid and total_alkalinity < _LOW_TA:
+        notes = (
+            f"TA is below {_LOW_TA} ppm, so acid can lower pH more than expected. "
+            "Raise TA first, or add the acid in small steps and retest."
+        )
 
     return DosingResult(
         chemical=chemical,
         amount=round(amount, 2),
         unit=chemical.unit,
-        amount_volume=round(amount_volume, 2) if amount_volume else None,
+        amount_volume=amount_volume,
         volume_unit=volume_unit,
+        notes=notes,
     )
 
 
@@ -258,11 +241,15 @@ def calculate_alkalinity_dose(
     Returns:
         DosingResult with amount to add.
 
+    Raises:
+        ValidationError: If a reading, target or the volume is not a usable number.
+
     Example:
         >>> result = calculate_alkalinity_dose(60, 80, 15000)
         >>> print(f"Add {result.amount:.1f} {result.unit}")
     """
     chemical = get_chemical(chemical_type)
+    validate_inputs(pool_gallons, current_ta=current_ta, target_ta=target_ta)
     ta_change = target_ta - current_ta
 
     if ta_change <= 0:
@@ -275,17 +262,13 @@ def calculate_alkalinity_dose(
 
     amount = (ta_change * pool_gallons) / chemical.multiplier
 
-    amount_volume = None
-    volume_unit = None
-    if chemical.volume_factor:
-        amount_volume = amount * chemical.volume_factor
-        volume_unit = "cups"
+    amount_volume, volume_unit = _volume_in_cups(chemical, amount)
 
     return DosingResult(
         chemical=chemical,
         amount=round(amount, 2),
         unit=chemical.unit,
-        amount_volume=round(amount_volume, 2) if amount_volume else None,
+        amount_volume=amount_volume,
         volume_unit=volume_unit,
     )
 
@@ -307,11 +290,15 @@ def calculate_calcium_dose(
     Returns:
         DosingResult with amount to add.
 
+    Raises:
+        ValidationError: If a reading, target or the volume is not a usable number.
+
     Example:
         >>> result = calculate_calcium_dose(200, 300, 15000)
         >>> print(f"Add {result.amount:.1f} {result.unit}")
     """
     chemical = get_chemical(chemical_type)
+    validate_inputs(pool_gallons, current_ch=current_ch, target_ch=target_ch)
     ch_change = target_ch - current_ch
 
     if ch_change <= 0:
@@ -324,17 +311,13 @@ def calculate_calcium_dose(
 
     amount = (ch_change * pool_gallons) / chemical.multiplier
 
-    amount_volume = None
-    volume_unit = None
-    if chemical.volume_factor:
-        amount_volume = amount * chemical.volume_factor
-        volume_unit = "cups"
+    amount_volume, volume_unit = _volume_in_cups(chemical, amount)
 
     return DosingResult(
         chemical=chemical,
         amount=round(amount, 2),
         unit=chemical.unit,
-        amount_volume=round(amount_volume, 2) if amount_volume else None,
+        amount_volume=amount_volume,
         volume_unit=volume_unit,
     )
 
@@ -356,11 +339,15 @@ def calculate_cya_dose(
     Returns:
         DosingResult with amount to add.
 
+    Raises:
+        ValidationError: If a reading, target or the volume is not a usable number.
+
     Example:
         >>> result = calculate_cya_dose(30, 50, 15000)
         >>> print(f"Add {result.amount:.1f} {result.unit}")
     """
     chemical = get_chemical(chemical_type)
+    validate_inputs(pool_gallons, current_cya=current_cya, target_cya=target_cya)
     cya_change = target_cya - current_cya
 
     if cya_change <= 0:
@@ -373,17 +360,13 @@ def calculate_cya_dose(
 
     amount = (cya_change * pool_gallons) / chemical.multiplier
 
-    amount_volume = None
-    volume_unit = None
-    if chemical.volume_factor:
-        amount_volume = amount * chemical.volume_factor
-        volume_unit = "cups"
+    amount_volume, volume_unit = _volume_in_cups(chemical, amount)
 
     return DosingResult(
         chemical=chemical,
         amount=round(amount, 2),
         unit=chemical.unit,
-        amount_volume=round(amount_volume, 2) if amount_volume else None,
+        amount_volume=amount_volume,
         volume_unit=volume_unit,
     )
 
@@ -403,11 +386,15 @@ def calculate_salt_dose(
     Returns:
         DosingResult with amount to add in lbs.
 
+    Raises:
+        ValidationError: If a reading, target or the volume is not a usable number.
+
     Example:
         >>> result = calculate_salt_dose(2800, 3200, 15000)
         >>> print(f"Add {result.amount:.1f} {result.unit}")
     """
     chemical = get_chemical(ChemicalType.POOL_SALT)
+    validate_inputs(pool_gallons, current_salt=current_salt, target_salt=target_salt)
     salt_change = target_salt - current_salt
 
     if salt_change <= 0:
@@ -437,8 +424,8 @@ def calculate_borate_dose(
 ) -> DosingResult:
     """Calculate borate dose.
 
-    Note: Boric acid and sodium tetraborate pentahydrate require
-    muriatic acid to neutralize the pH effect.
+    Note: Borax and sodium tetraborate pentahydrate raise pH, so they require
+    muriatic acid to neutralize the pH effect. Boric acid does not.
 
     Args:
         current_borates: Current borate level in ppm.
@@ -449,11 +436,15 @@ def calculate_borate_dose(
     Returns:
         DosingResult with amount to add.
 
+    Raises:
+        ValidationError: If a reading, target or the volume is not a usable number.
+
     Example:
         >>> result = calculate_borate_dose(0, 30, 15000)
         >>> print(f"Add {result.amount:.1f} {result.unit}")
     """
     chemical = get_chemical(chemical_type)
+    validate_inputs(pool_gallons, current_borates=current_borates, target_borates=target_borates)
     borate_change = target_borates - current_borates
 
     if borate_change <= 0:
@@ -466,26 +457,19 @@ def calculate_borate_dose(
 
     amount = (borate_change * pool_gallons) / chemical.multiplier
 
-    # Add note about acid requirement for certain products
+    # Borax and tetraborate are alkaline; boric acid needs no muriatic acid
     notes = None
-    if chemical_type == ChemicalType.BORIC_ACID:
-        acid_oz = amount * 0.624
-        notes = f"Requires {acid_oz:.1f} fl oz muriatic acid (31.45%) to neutralize"
-    elif chemical_type == ChemicalType.SODIUM_TETRABORATE_PENTAHYDRATE:
-        acid_oz = amount * 0.4765
-        notes = f"Requires {acid_oz:.1f} fl oz muriatic acid (31.45%) to neutralize"
+    if chemical_type in BORATE_ACID_FACTORS:
+        acid_fl_oz = amount * BORATE_ACID_FACTORS[chemical_type]
+        notes = f"Requires {acid_fl_oz:.1f} fl oz muriatic acid (31.45%) to neutralize"
 
-    amount_volume = None
-    volume_unit = None
-    if chemical.volume_factor:
-        amount_volume = amount * chemical.volume_factor
-        volume_unit = "cups"
+    amount_volume, volume_unit = _volume_in_cups(chemical, amount)
 
     return DosingResult(
         chemical=chemical,
         amount=round(amount, 2),
         unit=chemical.unit,
-        amount_volume=round(amount_volume, 2) if amount_volume else None,
+        amount_volume=amount_volume,
         volume_unit=volume_unit,
         notes=notes,
     )
@@ -515,6 +499,10 @@ def calculate_water_replacement(
     Returns:
         Percentage of water to replace.
 
+    Raises:
+        CalculationError: If the fill water is above the target, so replacing water
+            can't reach it.
+
     Example:
         >>> calculate_water_replacement(80, 50)  # CYA from 80 to 50
         37.5
@@ -522,10 +510,11 @@ def calculate_water_replacement(
     if current_value <= target_value:
         return 0.0
 
+    if fill_water_value > target_value:
+        raise CalculationError("Fill water is above the target, so replacing water can't reach it")
+
     if fill_water_value == 0:
         # Simple formula for CYA/Salt
         return 100 - (target_value / current_value) * 100
     # Formula for CH with fill water
-    if current_value <= fill_water_value:
-        return 0.0
     return 100 - ((target_value - fill_water_value) / (current_value - fill_water_value)) * 100

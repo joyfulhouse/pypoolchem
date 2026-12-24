@@ -28,10 +28,10 @@ water = WaterChemistry(
 )
 
 csi = calculate_csi(water)
-print(f"CSI: {csi:.2f}")  # CSI: -0.08
+print(f"CSI: {csi:.2f}")  # CSI: -0.30
 
 interpretation = interpret_csi(csi)
-print(interpretation)  # "Balanced (ideal)"
+print(interpretation)  # "Slightly corrosive (may cause slow corrosion)"
 ```
 
 #### CSI Formula
@@ -93,7 +93,7 @@ lsi = calculate_lsi(water)
 print(f"LSI: {lsi:.2f}")
 
 interpretation = interpret_lsi(lsi)
-print(interpretation)  # "Green - Ideal (perfectly balanced)"
+print(interpretation)  # "Yellow - Acceptable (close to balanced)"
 ```
 
 #### LSI Formula
@@ -104,7 +104,7 @@ LSI = pH + TF + CF + AF - 12.1
 
 Where:
 - `TF` = Temperature Factor (from lookup table)
-- `CF` = Calcium Factor = log10(CH)
+- `CF` = Calcium Factor = log10(CH) - 0.4 (converts hardness as CaCO3 to calcium)
 - `AF` = Alkalinity Factor = log10(Carbonate Alkalinity)
 
 #### LSI Interpretation
@@ -126,7 +126,7 @@ Where:
 | Ionic strength correction | Yes | No |
 | Best for | Pools with CYA/salt/borates | Simple pools without additives |
 
-**Recommendation:** Use CSI for most modern pools, especially SWG pools. Use LSI for simple pools without stabilizer or salt.
+**Recommendation:** Use CSI for most modern pools, especially SWG pools. Use LSI for simple pools without stabilizer or salt. This LSI always uses the constant for about 1000 ppm TDS, so it reads up to about 0.25 too high in salt water pools.
 
 ## Factor Calculations
 
@@ -146,7 +146,7 @@ carb_alk = calculate_carbonate_alkalinity(
     borates=30,
 )
 print(f"Carbonate Alkalinity: {carb_alk:.1f} ppm")
-# Carbonate Alkalinity: 72.3 ppm
+# Carbonate Alkalinity: 60.7 ppm
 ```
 
 #### Formula
@@ -169,7 +169,7 @@ ionic = calculate_ionic_strength(
     salt=3200,
 )
 print(f"Ionic Strength: {ionic:.4f}")
-# Ionic Strength: 0.0545
+# Ionic Strength: 0.0594
 ```
 
 #### Formula
@@ -236,7 +236,7 @@ The recommended FC range for normal operation:
 from pypoolchem.chemistry.fc_cya import calculate_target_fc
 
 low, high = calculate_target_fc(cyanuric_acid=50, is_swg=False)
-print(f"Target FC: {low} - {high} ppm")  # 6 - 8 ppm
+print(f"Target FC: {low} - {high} ppm")  # 7 - 8 ppm
 ```
 
 ### Shock FC (SLAM Level)
@@ -281,12 +281,14 @@ print(f"FC adequate: {adequate}")  # True
 | CYA (ppm) | Min FC | Target FC | Shock FC |
 |-----------|--------|-----------|----------|
 | 0 | 1 | 3 | 10 |
-| 30 | 3 | 4-6 | 12 |
-| 40 | 4 | 5-7 | 16 |
-| 50 | 4 | 6-8 | 20 |
-| 60 | 5 | 7-9 | 24 |
-| 70 | 6 | 8-10 | 28 |
-| 80 | 7 | 9-11 | 32 |
+| 30 | 2 | 5-6 | 12 |
+| 40 | 3 | 6-7 | 16 |
+| 50 | 4 | 7-8 | 20 |
+| 60 | 5 | 8-9 | 24 |
+| 70 | 5 | 9-10 | 28 |
+| 80 | 6 | 10-11 | 31 |
+
+These are for pools without a salt water generator.
 
 ## Error Handling
 

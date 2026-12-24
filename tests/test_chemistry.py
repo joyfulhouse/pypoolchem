@@ -292,15 +292,10 @@ class TestIntegrationWithReferenceData:
     def test_lsi_cold_water_with_cya(self):
         """Test LSI calculation for cold water with CYA.
 
-        Our LSI uses the standard Langelier formula with CYA correction:
-        LSI = pH + TF + log10(CH) + log10(CarbAlk) - 12.1
+        LSI = pH + TF + (log10(CH) - 0.4) + log10(CarbAlk) - 12.1
 
-        This differs from:
-        - Orenda LSI (-0.33): Uses TDS-adjusted constant (12.35) and table lookups
-        - CSI (-0.31): Uses ionic strength correction and borate adjustment
-
-        Our LSI uses precise log10 calculations rather than rounded table values,
-        which is mathematically more accurate than table-based approaches.
+        Orenda shows -0.33 for these inputs. It subtracts 12.35 instead of 12.1
+        because of the 3000 ppm salt, which this LSI does not adjust for.
         """
         water = WaterChemistry(
             temperature_f=56,
@@ -316,8 +311,5 @@ class TestIntegrationWithReferenceData:
 
         lsi = calculate_lsi(water)
 
-        # Our LSI should be approximately 0.28
-        # This is higher than Orenda's -0.33 because we use:
-        # 1. Fixed 12.1 constant (not TDS-adjusted 12.35)
-        # 2. Precise log10(CH) instead of table lookup with -0.4 offset
-        assert abs(lsi - 0.28) < 0.02, f"LSI {lsi:.2f} not within tolerance of 0.28"
+        assert abs(lsi - (-0.12)) < 0.01
+        assert abs(lsi - (12.35 - 12.1) - (-0.33)) < 0.05

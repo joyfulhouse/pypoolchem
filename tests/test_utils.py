@@ -113,8 +113,8 @@ class TestPoolVolume:
             width_ft=18,  # ignored for round
             avg_depth_ft=4,
         )
-        # 18 * 18 * 4 * 7.48052 ~ 9695 gallons
-        assert abs(volume - 9695) < 15
+        # pi/4 * 18^2 * 4 * 7.48052
+        assert abs(volume - 7614.2) < 0.5
 
     def test_oval_pool(self):
         """Test oval pool volume."""

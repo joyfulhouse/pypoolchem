@@ -32,9 +32,9 @@ print(f"pH: {water.ph} -> {new_water.ph}")
 
 Output:
 ```
-FC: 2.0 -> 2.8
-CYA: 50.0 -> 50.5
-pH: 7.5 -> 7.48
+FC: 2.0 -> 5.7
+CYA: 50.0 -> 52.0
+pH: 7.5 -> 7.32
 ```
 
 ## How It Works
@@ -44,6 +44,10 @@ The prediction uses each chemical's effect multipliers:
 ```
 new_value = current_value + (amount_oz / pool_gallons) * multiplier
 ```
+
+pH is different because it depends on how strongly the water is buffered. It is calculated from the
+carbonate, CYA and borate equilibrium of the water right after mixing. The dosing functions use PoolMath's
+simpler formula, so a recommended dose is predicted to land near the target pH, not exactly on it.
 
 For chemicals with secondary effects (like trichlor which raises CYA while adding chlorine), all effects are calculated.
 
@@ -69,7 +73,8 @@ print(f"pH: {water.ph} -> {new_water.ph}")
 print(f"FC: {water.free_chlorine} -> {new_water.free_chlorine}")
 ```
 
-Chemicals are applied in sequence, so order can matter for accurate predictions.
+All additions are combined before the result is calculated, so the order doesn't matter. Use this
+instead of chaining `predict_effect` calls, which lose accuracy when acid uses up the alkalinity.
 
 ## Use Cases
 
@@ -154,12 +159,12 @@ for chemical_type in options:
 
 | Chemical | Primary | Secondary Effects |
 |----------|---------|-------------------|
-| Bleach (all %) | +FC | None |
-| Trichlor | +FC | +CYA, -pH |
-| Dichlor | +FC | +CYA, -pH |
-| Cal-Hypo | +FC | +CH |
-| Lithium Hypo | +FC | None |
-| Chlorine Gas | +FC | -pH |
+| Bleach (all %) | +FC | +Salt |
+| Trichlor | +FC | +CYA, -pH, -TA, +Salt |
+| Dichlor | +FC | +CYA, -pH, -TA, +Salt |
+| Cal-Hypo | +FC | +CH, +Salt |
+| Lithium Hypo | +FC | +Salt |
+| Chlorine Gas | +FC | -pH, -TA, +Salt |
 
 ### pH Adjusters
 
@@ -168,7 +173,7 @@ for chemical_type in options:
 | Muriatic Acid | -pH | -TA |
 | Dry Acid | -pH | -TA |
 | Soda Ash | +pH | +TA |
-| Borax | +pH | +Borates |
+| Borax | +pH | +Borates, +TA |
 
 ### Other Chemicals
 
@@ -176,16 +181,16 @@ for chemical_type in options:
 |----------|---------|-------------------|
 | Baking Soda | +TA | Slight +pH |
 | Calcium Chloride | +CH | None |
-| CYA (Granular/Liquid) | +CYA | Slight -pH |
+| CYA Granular | +CYA | -pH |
+| CYA Liquid | +CYA | Slight +pH, +TA |
 | Pool Salt | +Salt | None |
-| Boric Acid | +Borates | None* |
-| Borax (for borates) | +Borates | +pH |
-
-*Boric acid requires acid to neutralize
+| Boric Acid | +Borates | Slight -pH |
+| Borax (for borates) | +Borates | +pH, +TA |
+| Sodium Tetraborate | +Borates | +pH, +TA |
 
 ## Limitations
 
-1. **Simplified pH model** - pH effects are linearized approximations. Actual pH changes depend on complex buffering interactions.
+1. **No CO2 loss** - pH is predicted for the moment after mixing. Afterwards it usually rises as CO2 escapes. For trichlor, dichlor and chlorine gas, pH and TA include the acid formed as the chlorine is used up. Predictions are unreliable for water that starts below pH 4.5.
 
 2. **No time factor** - Predictions assume instantaneous mixing. Real pools take time to circulate.
 

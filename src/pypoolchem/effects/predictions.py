@@ -4,8 +4,18 @@ Given a chemical addition, calculate the expected change in water chemistry.
 This allows users to see what will happen before actually adding chemicals.
 """
 
+from collections import defaultdict
+
+from pypoolchem.chemistry.equilibrium import predict_equilibrium_ph
 from pypoolchem.dosing.chemicals import ChemicalType, get_chemical
 from pypoolchem.models.water import WaterChemistry
+from pypoolchem.utils.validators import validate_inputs
+
+# Carbonate added per unit of alkalinity (Na2CO3 has one carbonate per two charges)
+_CARBONATE_PER_ALKALINITY: dict[ChemicalType, float] = {
+    ChemicalType.SODA_ASH: 0.5,
+    ChemicalType.BAKING_SODA: 1.0,
+}
 
 
 def predict_effect(
@@ -19,17 +29,29 @@ def predict_effect(
     Uses the chemical's effect multipliers to calculate the expected
     changes to each water parameter.
 
-    Formula for each effect:
+    Formula for each effect except pH:
         new_value = current_value + (amount_oz / pool_gallons) * multiplier
+
+    pH depends on how strongly the water is buffered, so it is predicted from the
+    carbonate, CYA and borate equilibrium instead. It describes the water right after
+    mixing; afterwards pH usually drifts up as CO2 escapes. For trichlor, dichlor and
+    chlorine gas, pH and TA include the acid formed as the chlorine is used up.
+
+    To predict several additions, use predict_multiple_effects instead of calling this
+    repeatedly. Results are rounded and TA can't go below 0, so a chain of calls loses
+    information.
 
     Args:
         water: Current water chemistry.
         chemical_type: Type of chemical to add.
-        amount_oz: Amount of chemical in ounces.
+        amount_oz: Amount of chemical in ounces (fluid ounces for liquids).
         pool_gallons: Pool volume in US gallons.
 
     Returns:
         New WaterChemistry with predicted values.
+
+    Raises:
+        ValidationError: If the amount or the volume is not a usable number.
 
     Example:
         >>> water = WaterChemistry(
@@ -40,80 +62,7 @@ def predict_effect(
         >>> print(f"New FC: {new_water.free_chlorine:.1f}")
         >>> print(f"New CYA: {new_water.cyanuric_acid:.1f}")
     """
-    chemical = get_chemical(chemical_type)
-
-    # Start with current values
-    new_fc = water.free_chlorine
-    new_cc = water.combined_chlorine
-    new_ph = water.ph
-    new_ta = water.total_alkalinity
-    new_ch = water.calcium_hardness
-    new_cya = water.cyanuric_acid
-    new_salt = water.salt
-    new_borates = water.borates
-
-    # Calculate effect multiplier
-    effect_factor = amount_oz / pool_gallons
-
-    # Apply primary effect
-    match chemical.affects:
-        case "free_chlorine":
-            new_fc += effect_factor * chemical.multiplier
-        case "ph":
-            # pH effects are more complex - simplified linear approximation
-            new_ph += effect_factor * chemical.multiplier / 100
-        case "total_alkalinity":
-            new_ta += effect_factor * chemical.multiplier
-        case "calcium_hardness":
-            new_ch += effect_factor * chemical.multiplier
-        case "cyanuric_acid":
-            new_cya += effect_factor * chemical.multiplier
-        case "salt":
-            new_salt += effect_factor * chemical.multiplier
-        case "borates":
-            new_borates += effect_factor * chemical.multiplier
-
-    # Apply secondary effects
-    for param, multiplier in chemical.secondary_effects.items():
-        match param:
-            case "free_chlorine":
-                new_fc += effect_factor * multiplier
-            case "ph":
-                new_ph += effect_factor * multiplier / 100
-            case "total_alkalinity":
-                # Negative multiplier means it lowers TA
-                new_ta += effect_factor * multiplier
-            case "calcium_hardness":
-                new_ch += effect_factor * multiplier
-            case "cyanuric_acid":
-                new_cya += effect_factor * multiplier
-            case "salt":
-                new_salt += effect_factor * multiplier
-            case "borates":
-                new_borates += effect_factor * multiplier
-
-    # Clamp values to reasonable ranges
-    new_fc = max(0, new_fc)
-    new_cc = max(0, new_cc)
-    new_ph = max(0, min(14, new_ph))
-    new_ta = max(0, new_ta)
-    new_ch = max(0, new_ch)
-    new_cya = max(0, new_cya)
-    new_salt = max(0, new_salt)
-    new_borates = max(0, new_borates)
-
-    return WaterChemistry(
-        ph=round(new_ph, 2),
-        temperature_f=water.temperature_f,
-        free_chlorine=round(new_fc, 1),
-        combined_chlorine=round(new_cc, 1),
-        total_alkalinity=round(new_ta, 0),
-        calcium_hardness=round(new_ch, 0),
-        cyanuric_acid=round(new_cya, 0),
-        salt=round(new_salt, 0),
-        borates=round(new_borates, 0),
-        tds=water.tds,
-    )
+    return predict_multiple_effects(water, [(chemical_type, amount_oz)], pool_gallons)
 
 
 def predict_multiple_effects(
@@ -123,7 +72,7 @@ def predict_multiple_effects(
 ) -> WaterChemistry:
     """Predict water chemistry after adding multiple chemicals.
 
-    Applies each chemical addition in sequence.
+    Adds up all the additions, then calculates the result once. The order doesn't matter.
 
     Args:
         water: Current water chemistry.
@@ -132,6 +81,9 @@ def predict_multiple_effects(
 
     Returns:
         New WaterChemistry with predicted values after all additions.
+
+    Raises:
+        ValidationError: If an amount or the volume is not a usable number.
 
     Example:
         >>> water = WaterChemistry(
@@ -144,9 +96,43 @@ def predict_multiple_effects(
         ... ]
         >>> new_water = predict_multiple_effects(water, additions, 15000)
     """
-    current = water
+    added: defaultdict[str, float] = defaultdict(float)
+    carbonate_added = 0.0
 
     for chemical_type, amount_oz in additions:
-        current = predict_effect(current, chemical_type, amount_oz, pool_gallons)
+        validate_inputs(pool_gallons, amount_oz=amount_oz)
+        chemical = get_chemical(chemical_type)
+        # pH multipliers are not used here, because pH is calculated below
+        effects = {chemical.affects: chemical.multiplier} | chemical.secondary_effects
+        for parameter, multiplier in effects.items():
+            added[parameter] += amount_oz / pool_gallons * multiplier
+        carbonate_added += (
+            amount_oz
+            / pool_gallons
+            * effects.get("total_alkalinity", 0)
+            * _CARBONATE_PER_ALKALINITY.get(chemical_type, 0)
+        )
 
-    return current
+    new_ph = predict_equilibrium_ph(
+        water.ph,
+        water.total_alkalinity,
+        water.cyanuric_acid,
+        water.borates,
+        alkalinity_added=added["total_alkalinity"],
+        carbonate_added=carbonate_added,
+        cyanuric_acid_added=added["cyanuric_acid"],
+        borates_added=added["borates"],
+    )
+
+    return WaterChemistry(
+        ph=round(new_ph, 2),
+        temperature_f=water.temperature_f,
+        free_chlorine=round(water.free_chlorine + added["free_chlorine"], 1),
+        combined_chlorine=round(water.combined_chlorine, 1),
+        total_alkalinity=round(max(0, water.total_alkalinity + added["total_alkalinity"]), 0),
+        calcium_hardness=round(water.calcium_hardness + added["calcium_hardness"], 0),
+        cyanuric_acid=round(water.cyanuric_acid + added["cyanuric_acid"], 0),
+        salt=round(water.salt + added["salt"], 0),
+        borates=round(water.borates + added["borates"], 0),
+        tds=water.tds,
+    )

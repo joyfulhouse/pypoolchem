@@ -20,6 +20,9 @@ CSI_IONIC_DENOMINATOR_COEFFICIENT = 1.65
 # LSI Formula Constants
 # LSI = pH + TF + CF + AF - 12.1  # noqa: ERA001
 LSI_CONSTANT = 12.1
+# Hardness is measured as CaCO3 but the index needs calcium (Ca2+):
+# log10(40.08 / 100.09) = -0.397, published as -0.4 (300 ppm CH -> factor 2.1)
+LSI_CALCIUM_OFFSET = 0.4
 
 # Carbonate Alkalinity Correction Constants
 # CarbAlk = TA - (0.38772 * CYA) / (1 + 10^(6.83 - pH)) - (4.63 * Borate) / (1 + 10^(9.11 - pH))  # noqa: ERA001
@@ -72,6 +75,7 @@ GRAMS_TO_OZ = 1 / OZ_TO_GRAMS
 OZ_TO_LBS = 0.0625
 LBS_TO_OZ = 16
 FL_OZ_TO_ML = 29.5735
+FL_OZ_PER_CUP = 8
 IMPERIAL_GALLON_TO_US_GALLON = 1.20095
 
 

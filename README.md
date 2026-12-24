@@ -14,7 +14,7 @@ Python library for swimming pool and spa water chemistry calculations.
 
 pypoolchem provides precise water chemistry calculations for swimming pools and
 spas. It calculates water balance indices (CSI and LSI), generates accurate
-chemical dosing recommendations for 32 supported chemicals, and predicts how
+chemical dosing recommendations for 30 supported chemicals, and predicts how
 adding a chemical will change your water before you add it.
 
 ## Features
@@ -22,7 +22,7 @@ adding a chemical will change your water before you add it.
 - **Water Balance Indices**: Calculate CSI (Calcium Saturation Index) and LSI
   (Langelier Saturation Index) to determine if water is corrosive, balanced, or
   scale-forming.
-- **Chemical Dosing**: Precise doses for 32 chemicals including chlorine, pH
+- **Chemical Dosing**: Precise doses for 30 chemicals including chlorine, pH
   adjusters, alkalinity, calcium, stabilizer, salt, and borates.
 - **Effect Predictions**: Predict how adding a chemical will affect water
   chemistry before you add it.
@@ -32,7 +32,6 @@ adding a chemical will change your water before you add it.
   and spas.
 - **Pool Volume**: Calculate pool volume from dimensions for rectangular, oval,
   round, kidney, and freeform shapes.
-- **Fully Configurable**: Customize all formula constants and parameters.
 - **Type Safe**: Full type hints with mypy strict-mode compliance and immutable
   frozen models for thread safety.
 
@@ -73,7 +72,7 @@ water = WaterChemistry(
 csi = calculate_csi(water)
 print(f"CSI: {csi:.2f}")
 print(interpret_csi(csi))
-# CSI: -0.12
+# CSI: -0.06
 # Balanced (ideal)
 
 # Calculate chlorine dose
@@ -84,7 +83,7 @@ result = calculate_chlorine_dose(
     chemical_type=ChemicalType.BLEACH_12_5,
 )
 print(f"Add {result.amount:.1f} {result.unit} of {result.chemical.name}")
-# Add 36.0 fl_oz of Bleach 12.5%
+# Add 46.0 fl_oz of Bleach 12.5%
 ```
 
 ## Usage
@@ -97,7 +96,6 @@ each feature. Key workflows:
 - **Effect predictions** — simulate chemistry changes before adding a chemical
 - **FC/CYA relationships** — minimum, target, and shock FC levels
 - **Pool volume** — volume from dimensions for five pool shapes
-- **Configuration** — customize formula constants globally
 
 ## API Reference
 
@@ -114,7 +112,7 @@ Full API reference lives in [docs/](docs/). Key entry points:
 | `predict_effect(water, chemical_type, ...)` | Predict chemistry change |
 | `get_target_ranges(pool_type)` | Target ranges by pool type |
 | `calculate_pool_volume(shape, ...)` | Pool volume from dimensions |
-| `ChemicalType` | Enum of all 32 supported chemicals |
+| `ChemicalType` | Enum of all 30 supported chemicals |
 
 ## Development
 

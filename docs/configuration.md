@@ -1,5 +1,8 @@
 # Configuration
 
+> **Known issue:** the calculation functions do not read this configuration yet, so changing it does not
+> change any result.
+
 pypoolchem allows you to customize all formula constants and parameters without modifying the source code.
 
 ## Basic Usage

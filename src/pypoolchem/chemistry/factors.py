@@ -15,6 +15,7 @@ from pypoolchem.chemistry.constants import (
     IONIC_DIVISOR,
     IONIC_NACL_DIVISOR,
     IONIC_TA_COEFFICIENT,
+    LSI_CALCIUM_OFFSET,
     interpolate_temperature_factor,
 )
 
@@ -114,7 +115,9 @@ def calculate_temperature_factor(temperature_f: float) -> float:
 def calculate_calcium_factor(calcium_hardness: float) -> float:
     """Calculate calcium hardness factor for LSI calculation.
 
-    Formula: CF = log10(CH as CaCO3)
+    Formula: CF = log10(CH as CaCO3) - 0.4
+
+    The 0.4 converts hardness as CaCO3 to calcium: log10(40.08 / 100.09) = -0.397.
 
     Args:
         calcium_hardness: Calcium hardness in ppm as CaCO3.
@@ -127,11 +130,53 @@ def calculate_calcium_factor(calcium_hardness: float) -> float:
 
     Example:
         >>> calculate_calcium_factor(300)
-        2.477...
+        2.077...
     """
     if calcium_hardness <= 0:
         raise ValueError("Calcium hardness must be greater than 0")
-    return math.log10(calcium_hardness)
+    return math.log10(calcium_hardness) - LSI_CALCIUM_OFFSET
+
+
+def calculate_ph_buffer_factor(
+    ph: float,
+    total_alkalinity: float,
+    borates: float = 0,
+) -> float:
+    """Calculate how strongly the water resists a pH change.
+
+    This is the pH-dependent part of the PoolMath acid/base dosing formula. The dose
+    needed for a pH change is proportional to it.
+
+    Formula:
+        carbonate = (192.1626 - 60.1221*pH + 6.0752*pH^2 - 0.1943*pH^3) * (TA + 13.91) / 114.6
+        borate = (-5.476259 + 2.414292*pH - 0.355882*pH^2 + 0.01755*pH^3) * Borates
+
+    The polynomials are only meaningful for pool water, so pH is limited to 6-9 here.
+    Borates don't buffer at low pH, where their polynomial would go below zero.
+
+    Args:
+        ph: Water pH. For a dose, use the midpoint of current and target pH.
+        total_alkalinity: Total alkalinity in ppm as CaCO3.
+        borates: Borate level in ppm (default 0).
+
+    Returns:
+        Buffer factor (dimensionless, about 1 at pH 7.5 and TA 100).
+
+    Example:
+        >>> round(calculate_ph_buffer_factor(7.65, 80), 3)
+        0.637
+
+    References:
+        - https://www.troublefreepool.com/calc.html (CalcPH)
+    """
+    ph = min(max(ph, 6.0), 9.0)
+    carbonate = (
+        (192.1626 - 60.1221 * ph + 6.0752 * ph**2 - 0.1943 * ph**3)
+        * (total_alkalinity + 13.91)
+        / 114.6
+    )
+    borate = (-5.476259 + 2.414292 * ph - 0.355882 * ph**2 + 0.01755 * ph**3) * borates
+    return carbonate + max(0.0, borate)
 
 
 def calculate_alkalinity_factor(alkalinity: float) -> float:

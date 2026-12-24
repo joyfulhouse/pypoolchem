@@ -47,8 +47,8 @@ def calculate_target_fc(cyanuric_acid: float, *, is_swg: bool = False) -> tuple[
     This is the recommended FC range for normal pool operation.
 
     Formulas:
-        SWG: max(3, floor(CYA * 0.075))
-        Non-SWG: max(3, floor(CYA/10 + 1.5)) to max(3, floor(CYA/10 + 3.5))
+        SWG: max(3, floor(CYA * 0.075 + 1.5)) to max(3, floor(CYA/10 + 3.5))
+        Non-SWG: max(3, floor(CYA/10 + 2.5)) to max(3, floor(CYA/10 + 3.5))
 
     Args:
         cyanuric_acid: Cyanuric acid level in ppm.
@@ -59,17 +59,17 @@ def calculate_target_fc(cyanuric_acid: float, *, is_swg: bool = False) -> tuple[
 
     Example:
         >>> calculate_target_fc(50, is_swg=False)
-        (6.0, 8.0)
+        (7, 8)
         >>> calculate_target_fc(70, is_swg=True)
-        (5.0, 5.0)
+        (6, 10)
     """
     if cyanuric_acid <= 0:
         return (3.0, 3.0)
 
     if is_swg:
-        target = max(3.0, math.floor(cyanuric_acid * 0.075))
-        return (target, target)
-    low = max(3.0, math.floor(cyanuric_acid / 10 + 1.5))
+        low = max(3.0, math.floor(cyanuric_acid * 0.075 + 1.5))
+    else:
+        low = max(3.0, math.floor(cyanuric_acid / 10 + 2.5))
     high = max(3.0, math.floor(cyanuric_acid / 10 + 3.5))
     return (low, high)
 

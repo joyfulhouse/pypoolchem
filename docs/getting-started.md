@@ -27,7 +27,7 @@ uv sync --dev
 ## Requirements
 
 - **Python 3.13+** - pypoolchem uses modern Python features like match statements and StrEnum
-- **pydantic >= 2.12.5** - For data validation and models
+- **pydantic >= 2.10.0** - For data validation and models
 
 ## Basic Usage
 
@@ -59,11 +59,11 @@ from pypoolchem import calculate_csi, interpret_csi
 
 csi = calculate_csi(water)
 print(f"CSI: {csi:.2f}")
-# CSI: -0.12
+# CSI: -0.30
 
 interpretation = interpret_csi(csi)
 print(interpretation)
-# "Balanced (ideal)"
+# "Slightly corrosive (may cause slow corrosion)"
 ```
 
 **CSI Interpretation:**
@@ -95,7 +95,7 @@ chlorine_dose = calculate_chlorine_dose(
     chemical_type=ChemicalType.BLEACH_12_5,
 )
 print(f"Add {chlorine_dose.amount:.1f} {chlorine_dose.unit}")
-# Add 36.0 fl_oz
+# Add 46.0 fl_oz
 
 # Lower pH from 7.8 to 7.5
 ph_dose = calculate_ph_dose(
@@ -103,10 +103,9 @@ ph_dose = calculate_ph_dose(
     target_ph=7.5,
     pool_gallons=15000,
     total_alkalinity=80,
-    temperature_f=84,
 )
 print(f"Add {ph_dose.amount:.1f} {ph_dose.unit} of {ph_dose.chemical.name}")
-# Add 12.5 fl_oz of Muriatic Acid 31.45%
+# Add 11.9 fl_oz of Muriatic Acid 31.45% (20° Baumé)
 
 # Raise alkalinity from 60 to 80 ppm
 ta_dose = calculate_alkalinity_dose(

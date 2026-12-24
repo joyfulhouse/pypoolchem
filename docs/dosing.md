@@ -27,24 +27,24 @@ result = calculate_chlorine_dose(
 )
 
 print(f"Add {result.amount:.1f} {result.unit}")
-# Add 36.0 fl_oz
+# Add 46.0 fl_oz
 ```
 
 ### Available Chlorine Types
 
 | ChemicalType | Name | Primary Effect | Secondary Effects |
 |--------------|------|----------------|-------------------|
-| `BLEACH_6` | Bleach 6% | FC | None |
-| `BLEACH_8_25` | Bleach 8.25% | FC | None |
-| `BLEACH_10` | Bleach 10% | FC | None |
-| `BLEACH_12_5` | Bleach 12.5% | FC | None |
+| `BLEACH_6` | Bleach 6% | FC | Raises salt |
+| `BLEACH_8_25` | Bleach 8.25% | FC | Raises salt |
+| `BLEACH_10` | Bleach 10% | FC | Raises salt |
+| `BLEACH_12_5` | Bleach 12.5% | FC | Raises salt |
 | `TRICHLOR` | Trichlor 90% | FC | Raises CYA, lowers pH |
 | `DICHLOR` | Dichlor 56% | FC | Raises CYA, lowers pH |
 | `CAL_HYPO_48` | Cal-Hypo 48% | FC | Raises CH |
 | `CAL_HYPO_53` | Cal-Hypo 53% | FC | Raises CH |
 | `CAL_HYPO_65` | Cal-Hypo 65% | FC | Raises CH |
 | `CAL_HYPO_73` | Cal-Hypo 73% | FC | Raises CH |
-| `LITHIUM_HYPO` | Lithium Hypochlorite 35% | FC | None |
+| `LITHIUM_HYPO` | Lithium Hypochlorite 35% | FC | Raises salt |
 | `CHLORINE_GAS` | Chlorine Gas | FC | Lowers pH |
 
 ### Chlorine Comparison
@@ -53,14 +53,15 @@ For raising FC by 3 ppm in a 15,000 gallon pool:
 
 | Chemical | Amount | Unit | Notes |
 |----------|--------|------|-------|
-| Bleach 6% | 75.0 | fl_oz | Cheapest, no side effects |
-| Bleach 12.5% | 36.0 | fl_oz | Most common |
+| Bleach 6% | 93.5 | fl_oz | Adds only salt |
+| Bleach 12.5% | 46.0 | fl_oz | Most common |
 | Trichlor | 6.6 | oz | Also adds CYA |
-| Cal-Hypo 73% | 7.4 | oz | Also adds calcium |
+| Cal-Hypo 73% | 8.3 | oz | Also adds calcium |
 
 ## pH Dosing
 
-pH adjustment is complex because it depends on temperature, total alkalinity, and borates.
+The dose for a pH change depends on the current and target pH, total alkalinity, and borates. It does
+not depend on water temperature; `temperature_f` is accepted but has no effect.
 
 ### Lowering pH
 
@@ -72,13 +73,16 @@ result = calculate_ph_dose(
     target_ph=7.5,
     pool_gallons=15000,
     total_alkalinity=80,
-    temperature_f=84,
     borates=0,
 )
 
 print(f"Add {result.amount:.1f} {result.unit} of {result.chemical.name}")
-# Add 12.5 fl_oz of Muriatic Acid 31.45%
+# Add 11.9 fl_oz of Muriatic Acid 31.45% (20° Baumé)
 ```
+
+If the chemical you choose would move pH away from the target (for example acid when pH is already
+low), the amount is 0 and `result.notes` explains why. Check `result.notes` even when there is a dose: it
+also warns about acid when TA is below 50 ppm.
 
 ### Raising pH
 
@@ -88,11 +92,10 @@ result = calculate_ph_dose(
     target_ph=7.5,
     pool_gallons=15000,
     total_alkalinity=80,
-    temperature_f=84,
 )
 
 print(f"Add {result.amount:.1f} {result.unit} of {result.chemical.name}")
-# Add 8.3 oz of Soda Ash
+# Add 22.1 oz of Soda Ash (Sodium Carbonate)
 ```
 
 ### Available pH Adjusters
@@ -103,10 +106,10 @@ print(f"Add {result.amount:.1f} {result.unit} of {result.chemical.name}")
 |--------------|------|-------|
 | `MURIATIC_ACID_14_5` | Muriatic Acid 14.5% | 10° Baumé |
 | `MURIATIC_ACID_15_7` | Muriatic Acid 15.7% | |
-| `MURIATIC_ACID_20` | Muriatic Acid 20% | 22° Baumé |
+| `MURIATIC_ACID_20` | Muriatic Acid 20% | |
 | `MURIATIC_ACID_28_3` | Muriatic Acid 28.3% | |
 | `MURIATIC_ACID_31_45` | Muriatic Acid 31.45% | 20° Baumé (most common) |
-| `MURIATIC_ACID_34_6` | Muriatic Acid 34.6% | |
+| `MURIATIC_ACID_34_6` | Muriatic Acid 34.6% | 22° Baumé |
 | `DRY_ACID` | Sodium Bisulfate | Granular, easier to handle |
 
 **Bases (Raise pH):**
@@ -125,8 +128,8 @@ Higher alkalinity requires more acid/base to change pH:
 low_ta = calculate_ph_dose(7.8, 7.5, 15000, total_alkalinity=60)
 high_ta = calculate_ph_dose(7.8, 7.5, 15000, total_alkalinity=120)
 
-print(f"TA 60: {low_ta.amount:.1f} fl_oz")   # ~9 fl_oz
-print(f"TA 120: {high_ta.amount:.1f} fl_oz") # ~18 fl_oz
+print(f"TA 60: {low_ta.amount:.1f} fl_oz")   # 9.4 fl_oz
+print(f"TA 120: {high_ta.amount:.1f} fl_oz") # 17.0 fl_oz
 ```
 
 ## Alkalinity Dosing
@@ -181,7 +184,7 @@ result = calculate_calcium_dose(
 )
 
 print(f"Add {result.amount:.1f} {result.unit}")
-# Add 44.2 oz
+# Add 441.3 oz
 ```
 
 ### Available Calcium Products
@@ -260,7 +263,7 @@ result = calculate_salt_dose(
 )
 
 print(f"Add {result.amount:.1f} {result.unit}")
-# Add 50.1 lbs
+# Add 50.2 lbs
 ```
 
 **Note:** Salt dose is returned in pounds (lbs), not ounces.
@@ -280,25 +283,26 @@ result = calculate_borate_dose(
 )
 
 print(f"Add {result.amount:.1f} {result.unit}")
-# Add 529.5 oz
-if result.notes:
-    print(result.notes)
+# Add 529.9 oz
+print(result.notes)
+# Requires 252.5 fl oz muriatic acid (31.45%) to neutralize
 ```
 
 ### Available Borate Products
 
 | ChemicalType | Name | Notes |
 |--------------|------|-------|
-| `BORAX_BORATE` | 20 Mule Team Borax | Also raises pH |
-| `BORIC_ACID` | Boric Acid | Requires acid to neutralize |
-| `SODIUM_TETRABORATE_PENTAHYDRATE` | ProTeam Supreme Plus | Requires acid to neutralize |
+| `BORAX_BORATE` | 20 Mule Team Borax | Raises pH; requires acid to neutralize |
+| `BORIC_ACID` | Boric Acid | Barely changes pH; no acid needed |
+| `SODIUM_TETRABORATE_PENTAHYDRATE` | ProTeam Supreme Plus | Raises pH; requires acid to neutralize |
 
-When using boric acid or sodium tetraborate, the result includes a note about required acid:
+When using borax or sodium tetraborate, the result includes a note about required acid. Boric acid
+needs none:
 
 ```python
 result = calculate_borate_dose(0, 30, 15000, ChemicalType.BORIC_ACID)
 print(result.notes)
-# "Requires 206.4 fl oz muriatic acid (31.45%) to neutralize"
+# None
 ```
 
 ## DosingResult Object
@@ -306,13 +310,13 @@ print(result.notes)
 All dosing functions return a `DosingResult` with consistent properties:
 
 ```python
-result = calculate_chlorine_dose(2.0, 5.0, 15000)
+result = calculate_chlorine_dose(2.0, 5.0, 15000, ChemicalType.CAL_HYPO_73)
 
 result.chemical        # Chemical object with full details
-result.chemical.name   # "Bleach 12.5%"
-result.amount          # 36.0 (primary amount)
-result.unit            # "fl_oz"
-result.amount_volume   # 4.5 (volume equivalent, if applicable)
+result.chemical.name   # "Cal-Hypo 73%"
+result.amount          # 8.3 (primary amount)
+result.unit            # "oz"
+result.amount_volume   # 0.97 (volume equivalent, or None)
 result.volume_unit     # "cups"
 result.notes           # Additional information (if any)
 ```
