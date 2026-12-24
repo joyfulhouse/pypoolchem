@@ -99,13 +99,27 @@ print(interpretation)  # "Yellow - Acceptable (close to balanced)"
 #### LSI Formula
 
 ```
-LSI = pH + TF + CF + AF - 12.1
+LSI = pH + TF + CF + AF - TDSF
 ```
 
 Where:
 - `TF` = Temperature Factor (from lookup table)
 - `CF` = Calcium Factor = log10(CH) - 0.4 (converts hardness as CaCO3 to calcium)
 - `AF` = Alkalinity Factor = log10(Carbonate Alkalinity)
+- `TDSF` = TDS Factor = 12.1 + 0.333 * log10(TDS / 500), and 12.1 below 500 ppm
+
+| TDS (ppm) | TDS factor |
+|-----------|------------|
+| 500 or less | 12.10 |
+| 1000 | 12.20 |
+| 2000 | 12.30 |
+| 3000 | 12.36 |
+| 4000 | 12.40 |
+| 5000 | 12.43 |
+
+The slope comes from Wojtowicz (1998), [A Revised and Updated Saturation Index Equation](https://www.poolhelp.com/wp-content/uploads/2017/05/JSPSI_V3N1_pp28-34.pdf), fitted for 500-5000 ppm. The results are within 0.02 of [Orenda's table](https://blog.orendatech.com/langelier-saturation-index).
+
+Salt counts as TDS. With a `WaterChemistry` object, LSI uses `salt` if it is higher than `tds`. If you pass values one by one, include salt in `tds`.
 
 #### LSI Interpretation
 
@@ -122,11 +136,11 @@ Where:
 |--------|-----|-----|
 | Accounts for CYA | Yes (detailed formula) | Yes (simplified) |
 | Accounts for borates | Yes | No |
-| Accounts for salt | Yes | No |
-| Ionic strength correction | Yes | No |
-| Best for | Pools with CYA/salt/borates | Simple pools without additives |
+| Accounts for salt | Yes | Yes, as TDS |
+| Ionic strength correction | Yes | Simplified (TDS factor) |
+| Best for | Pools with CYA/salt/borates | Pools without borates |
 
-**Recommendation:** Use CSI for most modern pools, especially SWG pools. Use LSI for simple pools without stabilizer or salt. This LSI always uses the constant for about 1000 ppm TDS, so it reads up to about 0.25 too high in salt water pools.
+**Recommendation:** Use CSI for most modern pools, especially pools with borates, which LSI ignores. Use LSI to compare with test kits and other calculators that report LSI.
 
 ## Factor Calculations
 

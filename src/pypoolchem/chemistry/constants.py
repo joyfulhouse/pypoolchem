@@ -18,8 +18,13 @@ CSI_IONIC_COEFFICIENT = 2.56
 CSI_IONIC_DENOMINATOR_COEFFICIENT = 1.65
 
 # LSI Formula Constants
-# LSI = pH + TF + CF + AF - 12.1  # noqa: ERA001
+# LSI = pH + TF + CF + AF - TDSF  # noqa: ERA001
+# The textbook constant 12.1 is for about 500 ppm of dissolved solids (APSP Fact Sheet
+# "Water Balance Indexes", 2017). Above that, the constant rises by 0.333 * log10(TDS)
+# (Wojtowicz 1998, "A Revised and Updated Saturation Index Equation", JSPSI 3(1), 28-34).
 LSI_CONSTANT = 12.1
+LSI_TDS_REFERENCE = 500
+LSI_TDS_COEFFICIENT = 0.333
 # Hardness is measured as CaCO3 but the index needs calcium (Ca2+):
 # log10(40.08 / 100.09) = -0.397, published as -0.4 (300 ppm CH -> factor 2.1)
 LSI_CALCIUM_OFFSET = 0.4

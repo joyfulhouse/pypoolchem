@@ -292,10 +292,9 @@ class TestIntegrationWithReferenceData:
     def test_lsi_cold_water_with_cya(self):
         """Test LSI calculation for cold water with CYA.
 
-        LSI = pH + TF + (log10(CH) - 0.4) + log10(CarbAlk) - 12.1
+        LSI = pH + TF + (log10(CH) - 0.4) + log10(CarbAlk) - TDSF
 
-        Orenda shows -0.33 for these inputs. It subtracts 12.35 instead of 12.1
-        because of the 3000 ppm salt, which this LSI does not adjust for.
+        Orenda shows -0.33 for these inputs.
         """
         water = WaterChemistry(
             temperature_f=56,
@@ -311,5 +310,4 @@ class TestIntegrationWithReferenceData:
 
         lsi = calculate_lsi(water)
 
-        assert abs(lsi - (-0.12)) < 0.01
-        assert abs(lsi - (12.35 - 12.1) - (-0.33)) < 0.05
+        assert abs(lsi - (-0.33)) < 0.05
