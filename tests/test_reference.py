@@ -350,6 +350,24 @@ class TestInputValidation:
         with pytest.raises(ValidationError):
             calculate_csi(**(readings | {name: float("nan")}))
 
+    @pytest.mark.parametrize(
+        "name",
+        [
+            "free_chlorine",
+            "combined_chlorine",
+            "total_alkalinity",
+            "calcium_hardness",
+            "cyanuric_acid",
+            "salt",
+            "borates",
+            "tds",
+        ],
+    )
+    def test_infinite_water_in_predictions(self, name):
+        """Predictions reject infinite readings, which WaterChemistry allows."""
+        with pytest.raises(ValidationError, match=name):
+            predict_effect(make_water(**{name: float("inf")}), ACID, 10, GALLONS)
+
     def test_bad_water_replacement(self):
         """Unusable values are rejected for water replacement."""
         for args in ((float("nan"), 50), (80, -1), (80, 50, float("nan"))):

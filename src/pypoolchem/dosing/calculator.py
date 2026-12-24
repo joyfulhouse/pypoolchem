@@ -130,8 +130,9 @@ def calculate_ph_dose(
     The function automatically determines whether to raise or lower pH. If the chosen
     chemical would move pH away from the target, the amount is 0 and the notes say why.
 
-    The formula doesn't take CYA into account. Its buffering is about right for 30 ppm CYA:
-    doses run high without CYA, and low with a lot of it.
+    The formula doesn't take CYA into account. Acid doses are about right for 30 ppm CYA:
+    they run high without CYA, and low with a lot of it. Soda ash doses are usually too
+    small when pH starts below about 7. Retest and repeat instead of adding extra.
 
     Args:
         current_ph: Current pH level, from 6 to 9.
