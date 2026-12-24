@@ -37,6 +37,9 @@ def predict_effect(
     mixing; afterwards pH usually drifts up as CO2 escapes. For trichlor, dichlor and
     chlorine gas, pH and TA include the acid formed as the chlorine is used up.
 
+    TDS rises by the salt added, including salt from chlorine products. Other dissolved
+    chemicals are not counted.
+
     To predict several additions, use predict_multiple_effects instead of calling this
     repeatedly. Results are rounded and TA can't go below 0, so a chain of calls loses
     information.
@@ -147,5 +150,5 @@ def predict_multiple_effects(
         cyanuric_acid=round(water.cyanuric_acid + added["cyanuric_acid"], 0),
         salt=round(water.salt + added["salt"], 0),
         borates=round(water.borates + added["borates"], 0),
-        tds=water.tds,
+        tds=water.tds + round(added["salt"], 0),
     )

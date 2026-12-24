@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   about 0.27 lower at 3200 ppm. Water that looked balanced can now show as corrosive.
 - A `WaterChemistry` with more salt than TDS uses the salt level for LSI, because salt is part of TDS.
 - `calculate_lsi` raises `ValidationError` when `tds` is negative, NaN or infinite.
+- Predictions raise TDS by the salt added, so the LSI of the predicted water includes it ([#25]).
 
 - **`update_config` and `set_config` now change results** ([#20]). Until now, no calculation read the
   configuration. CSI, LSI, their factors, pool volume and unit conversions use it. If your code already
@@ -28,6 +29,7 @@ CSI is unchanged with the default configuration. Chemical doses are unchanged an
 but changing `gallons_to_liters` or `cubic_feet_to_gallons` changes the volumes you convert for them.
 
 [#20]: https://github.com/joyfulhouse/pypoolchem/issues/20
+[#25]: https://github.com/joyfulhouse/pypoolchem/issues/25
 [#21]: https://github.com/joyfulhouse/pypoolchem/issues/21
 
 ## [0.2.1] - 2026-12-23
