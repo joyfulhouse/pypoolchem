@@ -112,8 +112,12 @@ volume = calculate_pool_volume(
 
 All library errors are subclasses of `pypoolchem.PyPoolChemError`:
 
-- `ValidationError`: a reading, target, amount or volume is negative, NaN or infinite.
+- `ValidationError`: a reading, target, amount or volume is negative, NaN or infinite, a pH is outside
+  6-9, or a temperature is outside 32-120°F.
 - `CalculationError`: a calculation is impossible, such as CSI with zero calcium.
+
+The library can't tell whether a chlorine, alkalinity, calcium, CYA, salt or borate reading of 0 is real.
+If your sensor reads 0 when the pump is off, skip those readings before calculating a dose.
 
 Creating a `WaterChemistry` with an invalid field raises `pydantic.ValidationError`, which is a
 different class from `pypoolchem.ValidationError`.

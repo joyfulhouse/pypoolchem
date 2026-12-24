@@ -19,6 +19,7 @@ from pypoolchem import (
     calculate_borate_dose,
     calculate_calcium_dose,
     calculate_chlorine_dose,
+    calculate_csi,
     calculate_cya_dose,
     calculate_lsi,
     calculate_ph_dose,
@@ -132,7 +133,7 @@ class TestPHDoseReference:
 
     def test_borates_never_give_a_negative_dose(self):
         """Borates don't buffer at low pH, so they can't make a dose negative."""
-        result = calculate_ph_dose(5.5, 6.5, GALLONS, 0, borates=100)
+        result = calculate_ph_dose(6.0, 6.5, GALLONS, 0, borates=100)
         assert result.amount > 0
 
     def test_rejects_other_chemicals(self):
@@ -282,6 +283,79 @@ class TestInputValidation:
         with pytest.raises(ValidationError):
             calculate_ph_dose(7.8, 7.5, GALLONS, 80, borates=bad)
 
+    @pytest.mark.parametrize("bad", [0.0, 5.99, 9.01, 14.0, float("nan"), float("inf"), -1.0])
+    def test_implausible_ph(self, bad):
+        """A pH outside 6-9 is rejected everywhere it is used."""
+        water = make_water(ph=bad) if 0 <= bad <= 14 else None
+        readings = {"temperature_f": 84, "calcium_hardness": 300, "total_alkalinity": 80}
+        calls = [
+            lambda: calculate_ph_dose(bad, 7.5, GALLONS, 80),
+            lambda: calculate_ph_dose(7.8, bad, GALLONS, 80),
+            lambda: calculate_csi(ph=bad, **readings),
+            lambda: calculate_lsi(ph=bad, **readings),
+        ]
+        if water is not None:
+            calls += [
+                lambda: calculate_csi(water),
+                lambda: calculate_lsi(water),
+                lambda: predict_effect(water, ACID, 10, GALLONS),
+            ]
+        for call in calls:
+            with pytest.raises(ValidationError, match="must be between 6 and 9"):
+                call()
+
+    @pytest.mark.parametrize("ph", [6.0, 9.0])
+    def test_ph_limits_are_allowed(self, ph):
+        """The ends of the range still work."""
+        water = make_water(ph=ph)
+        assert calculate_ph_dose(ph, 7.5, GALLONS, 80).amount > 0
+        assert predict_effect(water, ACID, 0, GALLONS).ph == ph
+        for index in (calculate_csi, calculate_lsi):
+            assert -2 < index(water) < 2
+
+    @pytest.mark.parametrize("index", [calculate_csi, calculate_lsi])
+    @pytest.mark.parametrize(
+        ("name", "bad"),
+        [
+            ("temperature_f", 0),
+            ("temperature_f", 121),
+            ("temperature_f", float("nan")),
+            ("calcium_hardness", -1),
+            ("calcium_hardness", float("nan")),
+            ("total_alkalinity", float("inf")),
+            ("cyanuric_acid", -1),
+        ],
+    )
+    def test_bad_index_readings(self, index, name, bad):
+        """CSI and LSI reject other unusable readings."""
+        readings = {
+            "ph": 7.5,
+            "temperature_f": 84,
+            "calcium_hardness": 300,
+            "total_alkalinity": 80,
+            "cyanuric_acid": 50,
+        }
+        with pytest.raises(ValidationError):
+            index(**(readings | {name: bad}))
+
+    @pytest.mark.parametrize("name", ["salt", "borates"])
+    def test_bad_csi_salt_and_borates(self, name):
+        """CSI also rejects unusable salt and borate readings."""
+        readings = {
+            "ph": 7.5,
+            "temperature_f": 84,
+            "calcium_hardness": 300,
+            "total_alkalinity": 80,
+        }
+        with pytest.raises(ValidationError):
+            calculate_csi(**(readings | {name: float("nan")}))
+
+    def test_bad_water_replacement(self):
+        """Unusable values are rejected for water replacement."""
+        for args in ((float("nan"), 50), (80, -1), (80, 50, float("nan"))):
+            with pytest.raises(ValidationError):
+                calculate_water_replacement(*args)
+
 
 class TestTargetFC:
     """FC targets from PoolMath's CalcSUG."""
@@ -379,11 +453,6 @@ class TestPredictions:
         after = predict_multiple_effects(water, [acid, borax], GALLONS)
         assert after == predict_multiple_effects(water, [borax, acid], GALLONS)
         assert after.ph == pytest.approx(7.51, abs=0.06)
-
-    def test_strongly_acidic_water_has_no_phantom_buffering(self):
-        """At pH 3 with no TA, soda ash is predicted to raise pH."""
-        water = make_water(ph=3, total_alkalinity=0, cyanuric_acid=0)
-        assert predict_effect(water, ChemicalType.SODA_ASH, 150, GALLONS).ph > 6
 
     def test_baking_soda_barely_raises_ph(self):
         """Baking soda adds as much carbonate as alkalinity, so pH stays below 8.3."""

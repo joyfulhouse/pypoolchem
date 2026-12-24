@@ -31,6 +31,11 @@ from pypoolchem.chemistry.factors import (
 )
 from pypoolchem.exceptions import CalculationError
 from pypoolchem.models.water import WaterChemistry
+from pypoolchem.utils.validators import (
+    validate_non_negative,
+    validate_ph,
+    validate_temperature,
+)
 
 
 def calculate_lsi(
@@ -53,8 +58,8 @@ def calculate_lsi(
 
     Args:
         water: WaterChemistry object with all parameters.
-        ph: Water pH (7.0-8.0 typical for pools).
-        temperature_f: Water temperature in Fahrenheit.
+        ph: Water pH, from 6 to 9 (7.0-8.0 typical for pools).
+        temperature_f: Water temperature in Fahrenheit, from 32 to 120.
         calcium_hardness: Calcium hardness in ppm as CaCO3.
         total_alkalinity: Total alkalinity in ppm as CaCO3.
         cyanuric_acid: Cyanuric acid in ppm (default 0, used for alkalinity correction).
@@ -64,7 +69,9 @@ def calculate_lsi(
         LSI value. Ideal range is -0.3 to +0.3.
 
     Raises:
-        CalculationError: If required parameters are missing or invalid.
+        CalculationError: If required parameters are missing, or calcium or carbonate
+            alkalinity is zero.
+        ValidationError: If a reading is out of range, such as pH 0 from an idle sensor.
 
     Example:
         >>> water = WaterChemistry(
@@ -99,6 +106,13 @@ def calculate_lsi(
         raise CalculationError("Total alkalinity is required for LSI calculation")
 
     # Validate ranges
+    validate_ph(ph=ph)
+    validate_temperature(temperature_f)
+    validate_non_negative(
+        calcium_hardness=calcium_hardness,
+        total_alkalinity=total_alkalinity,
+        cyanuric_acid=cyanuric_acid,
+    )
     if calcium_hardness <= 0:
         raise CalculationError("Calcium hardness must be greater than 0")
 

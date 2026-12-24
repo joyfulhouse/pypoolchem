@@ -190,7 +190,7 @@ for chemical_type in options:
 
 ## Limitations
 
-1. **No CO2 loss** - pH is predicted for the moment after mixing. Afterwards it usually rises as CO2 escapes. For trichlor, dichlor and chlorine gas, pH and TA include the acid formed as the chlorine is used up. Predictions are unreliable for water that starts below pH 4.5.
+1. **No CO2 loss** - pH is predicted for the moment after mixing. Afterwards it usually rises as CO2 escapes. For trichlor, dichlor and chlorine gas, pH and TA include the acid formed as the chlorine is used up. Water that starts outside pH 6-9 is rejected.
 
 2. **No time factor** - Predictions assume instantaneous mixing. Real pools take time to circulate.
 

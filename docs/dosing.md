@@ -63,6 +63,14 @@ For raising FC by 3 ppm in a 15,000 gallon pool:
 The dose for a pH change depends on the current and target pH, total alkalinity, and borates. It does
 not depend on water temperature; `temperature_f` is accepted but has no effect.
 
+Current and target pH must be between 6 and 9. Anything else raises `pypoolchem.ValidationError`, because it
+usually means a faulty reading: many sensors read 0.0 when the pump is off.
+
+The formula, from PoolMath, doesn't take CYA into account. Its buffering is about right for 30 ppm CYA. For
+example, for 10,000 gallons from pH 8.0 to 7.6 at TA 60 it gives 6.7 fl oz of 31.45% muriatic acid.
+Chemical equilibrium gives about 5.1 fl oz without CYA and 7.6 fl oz with 50 ppm. Without CYA, start with
+about three quarters of the dose, then retest.
+
 ### Lowering pH
 
 ```python

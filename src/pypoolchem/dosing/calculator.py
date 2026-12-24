@@ -20,7 +20,7 @@ from pypoolchem.dosing.chemicals import (
     get_chemical,
 )
 from pypoolchem.exceptions import CalculationError
-from pypoolchem.utils.validators import validate_inputs
+from pypoolchem.utils.validators import validate_inputs, validate_non_negative, validate_ph
 
 # Below this TA the pH dose formula tends to overshoot (lowest TA minimum in the target ranges)
 _LOW_TA = 50
@@ -130,9 +130,12 @@ def calculate_ph_dose(
     The function automatically determines whether to raise or lower pH. If the chosen
     chemical would move pH away from the target, the amount is 0 and the notes say why.
 
+    The formula doesn't take CYA into account. Its buffering is about right for 30 ppm CYA:
+    doses run high without CYA, and low with a lot of it.
+
     Args:
-        current_ph: Current pH level.
-        target_ph: Target pH level.
+        current_ph: Current pH level, from 6 to 9.
+        target_ph: Target pH level, from 6 to 9.
         pool_gallons: Pool volume in US gallons.
         total_alkalinity: Total alkalinity in ppm.
         temperature_f: Not used. The dose does not depend on temperature; the parameter
@@ -154,11 +157,10 @@ def calculate_ph_dose(
     """
     validate_inputs(
         pool_gallons,
-        current_ph=current_ph,
-        target_ph=target_ph,
         total_alkalinity=total_alkalinity,
         borates=borates,
     )
+    validate_ph(current_ph=current_ph, target_ph=target_ph)
     ph_change = target_ph - current_ph
 
     # Determine direction
@@ -500,6 +502,7 @@ def calculate_water_replacement(
         Percentage of water to replace.
 
     Raises:
+        ValidationError: If a value is negative, NaN or infinite.
         CalculationError: If the fill water is above the target, so replacing water
             can't reach it.
 
@@ -507,6 +510,11 @@ def calculate_water_replacement(
         >>> calculate_water_replacement(80, 50)  # CYA from 80 to 50
         37.5
     """
+    validate_non_negative(
+        current_value=current_value,
+        target_value=target_value,
+        fill_water_value=fill_water_value,
+    )
     if current_value <= target_value:
         return 0.0
 
