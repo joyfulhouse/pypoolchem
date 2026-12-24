@@ -126,8 +126,8 @@ different class from `pypoolchem.ValidationError`.
 
 ### Global Configuration
 
-Formula constants can be stored in a global configuration. **Known issue:** the calculation functions
-do not read it yet, so changing it does not change any result.
+The constants behind CSI, LSI and unit conversions come from a global configuration. Chemical doses and
+predictions don't use it.
 
 ```python
 from pypoolchem import update_config, reset_config

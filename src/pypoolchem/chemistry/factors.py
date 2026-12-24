@@ -6,21 +6,12 @@ These functions calculate the intermediate factors used in LSI and CSI calculati
 import math
 
 from pypoolchem.chemistry.constants import (
-    BORATE_COEFFICIENT,
-    BORATE_PH_CONSTANT,
-    CH_TO_NACL_RATIO,
-    CYA_COEFFICIENT,
-    CYA_PH_CONSTANT,
-    IONIC_CH_COEFFICIENT,
-    IONIC_DIVISOR,
-    IONIC_NACL_DIVISOR,
-    IONIC_TA_COEFFICIENT,
     LSI_CALCIUM_OFFSET,
-    LSI_CONSTANT,
     LSI_TDS_COEFFICIENT,
     LSI_TDS_REFERENCE,
     interpolate_temperature_factor,
 )
+from pypoolchem.config import active_config
 
 
 def calculate_carbonate_alkalinity(
@@ -51,13 +42,19 @@ def calculate_carbonate_alkalinity(
         >>> calculate_carbonate_alkalinity(80, 50, 7.5)
         73.77...
     """
+    config = active_config()
+
     # CYA correction
-    cya_correction = (CYA_COEFFICIENT * cyanuric_acid) / (1 + 10 ** (CYA_PH_CONSTANT - ph))
+    cya_correction = (config.cya_coefficient * cyanuric_acid) / (
+        1 + 10 ** (config.cya_ph_constant - ph)
+    )
 
     # Borate correction
     borate_correction = 0.0
     if borates > 0:
-        borate_correction = (BORATE_COEFFICIENT * borates) / (1 + 10 ** (BORATE_PH_CONSTANT - ph))
+        borate_correction = (config.borate_coefficient * borates) / (
+            1 + 10 ** (config.borate_ph_constant - ph)
+        )
 
     carbonate_alk = total_alkalinity - cya_correction - borate_correction
 
@@ -88,13 +85,16 @@ def calculate_ionic_strength(
         >>> calculate_ionic_strength(300, 80, 3200)
         0.0545...
     """
+    config = active_config()
+
     # Calculate excess NaCl (salt not bound to calcium)
-    extra_nacl = max(0.0, salt - CH_TO_NACL_RATIO * calcium_hardness)
+    extra_nacl = max(0.0, salt - config.ch_to_nacl_ratio * calcium_hardness)
 
     # Calculate ionic strength
     return (
-        IONIC_CH_COEFFICIENT * calcium_hardness + IONIC_TA_COEFFICIENT * total_alkalinity
-    ) / IONIC_DIVISOR + extra_nacl / IONIC_NACL_DIVISOR
+        config.ionic_ch_coefficient * calcium_hardness
+        + config.ionic_ta_coefficient * total_alkalinity
+    ) / config.ionic_divisor + extra_nacl / config.ionic_nacl_divisor
 
 
 def calculate_temperature_factor(temperature_f: float) -> float:
@@ -112,7 +112,7 @@ def calculate_temperature_factor(temperature_f: float) -> float:
         >>> calculate_temperature_factor(84)
         0.7
     """
-    return interpolate_temperature_factor(temperature_f)
+    return interpolate_temperature_factor(temperature_f, active_config().temperature_factors)
 
 
 def calculate_calcium_factor(calcium_hardness: float) -> float:
@@ -167,7 +167,7 @@ def calculate_tds_factor(tds: float) -> float:
           Journal of the Swimming Pool and Spa Industry 3(1), 28-34.
         - APSP Fact Sheet "Water Balance Indexes" (2017): 12.1 is for about 500 ppm.
     """
-    return LSI_CONSTANT + LSI_TDS_COEFFICIENT * math.log10(
+    return active_config().lsi_constant + LSI_TDS_COEFFICIENT * math.log10(
         max(tds, LSI_TDS_REFERENCE) / LSI_TDS_REFERENCE
     )
 

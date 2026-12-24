@@ -22,17 +22,11 @@ CSI Interpretation:
 
 import math
 
-from pypoolchem.chemistry.constants import (
-    CSI_FINAL_CONSTANT,
-    CSI_IONIC_COEFFICIENT,
-    CSI_IONIC_DENOMINATOR_COEFFICIENT,
-    CSI_PH_CONSTANT,
-    CSI_TEMP_NUMERATOR,
-)
 from pypoolchem.chemistry.factors import (
     calculate_carbonate_alkalinity,
     calculate_ionic_strength,
 )
+from pypoolchem.config import active_config
 from pypoolchem.exceptions import CalculationError
 from pypoolchem.models.water import WaterChemistry
 from pypoolchem.utils.validators import (
@@ -135,25 +129,27 @@ def calculate_csi(
     # Calculate ionic strength
     ionic = calculate_ionic_strength(calcium_hardness, total_alkalinity, salt)
 
+    config = active_config()
+
     # Calculate ionic strength correction term
     sqrt_ionic = math.sqrt(ionic)
-    ionic_correction = (CSI_IONIC_COEFFICIENT * sqrt_ionic) / (
-        1 + CSI_IONIC_DENOMINATOR_COEFFICIENT * sqrt_ionic
+    ionic_correction = (config.csi_ionic_coefficient * sqrt_ionic) / (
+        1 + config.csi_ionic_denominator_coefficient * sqrt_ionic
     )
 
     # Calculate temperature correction term
     temp_celsius = (temperature_f - 32) * 5 / 9
-    temp_correction = CSI_TEMP_NUMERATOR / (temp_celsius + 273.15)
+    temp_correction = config.csi_temp_numerator / (temp_celsius + 273.15)
 
     # Calculate CSI
     return (
         ph
-        - CSI_PH_CONSTANT
+        - config.csi_ph_constant
         + math.log10(calcium_hardness)
         + math.log10(carbonate_alk)
         - ionic_correction
         - temp_correction
-        + CSI_FINAL_CONSTANT
+        + config.csi_final_constant
     )
 
 

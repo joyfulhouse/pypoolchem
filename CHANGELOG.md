@@ -15,8 +15,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A `WaterChemistry` with more salt than TDS uses the salt level for LSI, because salt is part of TDS.
 - `calculate_lsi` raises `ValidationError` when `tds` is negative, NaN or infinite.
 
-CSI and chemical doses are unchanged.
+- **`update_config` and `set_config` now change results** ([#20]). Until now, no calculation read the
+  configuration. CSI, LSI, their factors, pool volume and unit conversions use it. If your code already
+  sets values, they now take effect. A configuration saved as JSON by an older version still has 45°F in its
+  temperature table; remove `temperature_factors` from the file to get 46°F.
+- The default temperature table in the configuration has 46°F for factor 0.2 instead of 45°F. LSI already
+  used 46°F, so its results don't change.
+- The configuration rejects unknown names, NaN or infinite values, empty tables and zero divisors. A rejected
+  change leaves it as it was.
 
+CSI is unchanged with the default configuration. Chemical doses are unchanged and don't use the configuration,
+but changing `gallons_to_liters` or `cubic_feet_to_gallons` changes the volumes you convert for them.
+
+[#20]: https://github.com/joyfulhouse/pypoolchem/issues/20
 [#21]: https://github.com/joyfulhouse/pypoolchem/issues/21
 
 ## [0.2.1] - 2026-12-23

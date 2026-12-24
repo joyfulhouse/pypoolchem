@@ -4,6 +4,8 @@ from enum import StrEnum
 
 from pydantic import BaseModel, Field
 
+from pypoolchem.config import active_config
+
 
 class PoolType(StrEnum):
     """Type of pool for determining target ranges."""
@@ -53,4 +55,4 @@ class Pool(BaseModel, frozen=True):
     @property
     def volume_liters(self) -> float:
         """Get volume in liters."""
-        return self.volume_gallons * 3.78541
+        return self.volume_gallons * active_config().gallons_to_liters

@@ -34,8 +34,9 @@ addition.
 
 - **Frozen Pydantic models** — `WaterChemistry` and other data models are
   frozen for thread safety and to prevent accidental mutation.
-- **Pure functions** — every calculation function is stateless; only
-  `get_config` / `update_config` / `reset_config` touch global state.
+- **Pure functions** — calculation functions never change state. CSI, LSI, pool
+  volume and unit conversions read the global configuration; doses and
+  predictions don't. Only `set_config` / `update_config` / `reset_config` change it.
 - **No network I/O** — the library is a pure calculation engine. Sensor
   readings and device communication are the responsibility of the caller
   (e.g., the [Pool Chem](https://github.com/joyfulhouse/ha-poolchem) Home
