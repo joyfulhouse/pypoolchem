@@ -130,12 +130,13 @@ LSI corrects alkalinity for CYA with a table, not with the formula CSI uses. Pub
 | 7.0 | 0.22 | 0.23 | 0.24 |
 | 7.2 | 0.27 | 0.27 | 0.28 |
 | 7.4 | 0.31 | 0.31 | 0.31 |
+| 7.5 | 0.33 | - | - |
 | 7.6 | 0.33 | 0.33 | 0.34 |
 | 7.8 | 0.35 | 0.35 | 0.35 |
 | 8.0 | 0.36 | 0.36 | 0.36 |
 | 8.2 | 0.37 | - | 0.37 |
 
-A difference of 0.02 changes the corrected alkalinity by 2 ppm at 100 ppm CYA. Outside pH 7.0-8.2 the nearest value is used.
+A difference of 0.02 changes the corrected alkalinity by 2 ppm at 100 ppm CYA. Outside pH 7.0-8.2 the nearest value is used. At pH 7.5, which neither table lists, their neighboring values average 0.32-0.325.
 
 #### LSI Interpretation
 

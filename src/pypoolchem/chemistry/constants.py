@@ -63,7 +63,7 @@ TEMPERATURE_FACTOR_TABLE: dict[int, float] = {
 # Used when calculating carbonate alkalinity for LSI
 # At pH 7.8-8.2 these are the values in Table 2 of Wojtowicz, "Effect of Cyanuric Acid and
 # Other Interferences on Carbonate Alkalinity Measurement", JSPSI 1(1), 1995. Below that,
-# published tables differ from each other and from this one by 0.01-0.02.
+# published tables differ from each other and from this one by up to 0.02.
 CYA_CORRECTION_TABLE: dict[float, float] = {
     7.0: 0.22,
     7.2: 0.27,

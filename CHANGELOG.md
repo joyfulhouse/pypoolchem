@@ -7,34 +7,57 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Fixed
+## [0.3.0] - 2026-12-24
 
-- **LSI now accounts for dissolved solids, so it no longer reads high in salt water** ([#21]). It always
-  subtracted 12.1, which is for about 500 ppm TDS. LSI is now about 0.1 lower at the default of 1000 ppm and
-  about 0.27 lower at 3200 ppm. Water that looked balanced can now show as corrosive.
-- A `WaterChemistry` with more salt than TDS uses the salt level for LSI, because salt is part of TDS.
-- `calculate_lsi` raises `ValidationError` when `tds` is negative, NaN or infinite.
-- Predictions raise TDS by the salt added, so the LSI of the predicted water includes it ([#25]).
+**LSI values drop. Chemical doses don't change.** LSI used to read too high, most of all in salt water, so
+water that looked balanced can now show as corrosive. The water itself hasn't changed. CSI is unchanged with
+default settings.
 
+| TDS or salt | LSI is lower by |
+|-------------|-----------------|
+| 500 ppm or less | 0 |
+| 1000 ppm (the default) | 0.10 |
+| 3200 ppm | 0.27 |
+| 5000 ppm | 0.33 |
+
+Above pH 7.8, a corrected CYA factor offsets part of this drop. If CYA makes up most of the alkalinity, LSI can
+even rise.
+
+### Changed
+
+- **LSI now accounts for dissolved solids** ([#21]). It always subtracted 12.1, which is for about 500 ppm TDS.
+- A `WaterChemistry` with more salt than TDS uses the salt level for LSI, because salt is part of TDS. If you
+  pass values one by one, include salt in `tds`.
 - **`update_config` and `set_config` now change results** ([#20]). Until now, no calculation read the
   configuration. CSI, LSI, their factors, pool volume and unit conversions use it. If your code already
   sets values, they now take effect. A configuration saved as JSON by an older version still has the old
   tables; remove `temperature_factors` and `cya_correction_factors` from the file to get the new ones.
+- **If you raised `lsi_constant` to allow for salt or TDS, set it back to 12.1.** TDS is now added automatically,
+  so it would be counted twice.
+- The configuration rejects unknown names, NaN or infinite values, empty tables and zero divisors. A rejected
+  change leaves it as it was. `set_config(None)` no longer resets it; use `reset_config()`.
+
+Chemical doses don't use the configuration, but changing `gallons_to_liters` or `cubic_feet_to_gallons`
+changes the volumes you convert for them.
+
+### Fixed
+
+- Predictions raise TDS by the salt added, so the LSI of the predicted water includes it ([#25]).
 - LSI's CYA correction uses the published factor 0.36 at pH 8.0 instead of 0.38, and 0.37 from pH 8.2 ([#26]).
   Above pH 7.8, LSI rises by less than 0.01 at 80 ppm TA and 50 ppm CYA. It rises more when CYA makes up most
   of the alkalinity. The factor at pH 7.0 stays at 0.22, because published tables disagree there.
 - The default temperature table in the configuration has 46°F for factor 0.2 instead of 45°F. LSI already
   used 46°F, so its results don't change.
-- The configuration rejects unknown names, NaN or infinite values, empty tables and zero divisors. A rejected
-  change leaves it as it was.
+- `calculate_lsi` raises `ValidationError` when `tds` is negative, NaN or infinite.
 
-CSI is unchanged with the default configuration. Chemical doses are unchanged and don't use the configuration,
-but changing `gallons_to_liters` or `cubic_feet_to_gallons` changes the volumes you convert for them.
+### Documentation
 
-[#26]: https://github.com/joyfulhouse/pypoolchem/issues/26
+- LSI reads about 0.1-0.2 lower than CSI in cold water. Use CSI there.
+
 [#20]: https://github.com/joyfulhouse/pypoolchem/issues/20
-[#25]: https://github.com/joyfulhouse/pypoolchem/issues/25
 [#21]: https://github.com/joyfulhouse/pypoolchem/issues/21
+[#25]: https://github.com/joyfulhouse/pypoolchem/issues/25
+[#26]: https://github.com/joyfulhouse/pypoolchem/issues/26
 
 ## [0.2.1] - 2026-12-23
 
@@ -152,7 +175,8 @@ borax and chlorine doses to change. Always retest your water before and after ad
 - PEP 561 py.typed marker for type checker support
 - Comprehensive documentation
 
-[Unreleased]: https://github.com/joyfulhouse/pypoolchem/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/joyfulhouse/pypoolchem/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/joyfulhouse/pypoolchem/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/joyfulhouse/pypoolchem/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/joyfulhouse/pypoolchem/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/joyfulhouse/pypoolchem/compare/v0.1.0...v0.1.1
