@@ -121,7 +121,7 @@ The slope comes from Wojtowicz (1998), [A Revised and Updated Saturation Index E
 
 Salt counts as TDS. With a `WaterChemistry` object, LSI uses `salt` if it is higher than `tds`. If you pass values one by one, include salt in `tds`.
 
-In cold water, LSI reads lower than CSI, by about 0.1 at 40-56°F, because of the traditional temperature table. Use CSI to decide whether cold water needs treatment.
+In cold water, LSI reads lower than CSI, by about 0.1-0.2 at 40-56°F, because of the traditional temperature table. Use CSI to decide whether cold water needs treatment.
 
 #### LSI Interpretation
 
