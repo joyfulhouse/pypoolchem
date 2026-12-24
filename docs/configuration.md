@@ -66,7 +66,7 @@ config = PyPoolChemConfig(
     # CYA correction factors by pH
     cya_correction_factors={
         7.0: 0.22, 7.2: 0.27, 7.4: 0.31, 7.5: 0.33,
-        7.6: 0.33, 7.8: 0.35, 8.0: 0.38,
+        7.6: 0.33, 7.8: 0.35, 8.0: 0.36, 8.2: 0.37,
     },
 
     # Unit conversions
@@ -147,7 +147,8 @@ config.cya_correction_factors = {
     7.5: 0.33,
     7.6: 0.33,
     7.8: 0.35,
-    8.0: 0.38,
+    8.0: 0.36,
+    8.2: 0.37,
 }
 ```
 
