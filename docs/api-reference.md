@@ -240,7 +240,8 @@ def calculate_lsi(
         calcium_hardness: CH in ppm.
         total_alkalinity: TA in ppm.
         cyanuric_acid: CYA in ppm.
-        tds: Total dissolved solids in ppm.
+        tds: Total dissolved solids in ppm, including salt. With a WaterChemistry
+            object, its salt level is used if that is higher than its TDS.
 
     Returns:
         LSI value. Ideal range is -0.3 to +0.3.

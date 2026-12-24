@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **LSI now accounts for dissolved solids, so it no longer reads high in salt water** ([#21]). It always
+  subtracted 12.1, which is for about 500 ppm TDS. LSI is now about 0.1 lower at the default of 1000 ppm and
+  about 0.27 lower at 3200 ppm. Water that looked balanced can now show as corrosive.
+- A `WaterChemistry` with more salt than TDS uses the salt level for LSI, because salt is part of TDS.
+- `calculate_lsi` raises `ValidationError` when `tds` is negative, NaN or infinite.
+
+CSI and chemical doses are unchanged.
+
+[#21]: https://github.com/joyfulhouse/pypoolchem/issues/21
+
 ## [0.2.1] - 2026-12-23
 
 ### Fixed

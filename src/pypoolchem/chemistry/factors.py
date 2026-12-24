@@ -16,6 +16,9 @@ from pypoolchem.chemistry.constants import (
     IONIC_NACL_DIVISOR,
     IONIC_TA_COEFFICIENT,
     LSI_CALCIUM_OFFSET,
+    LSI_CONSTANT,
+    LSI_TDS_COEFFICIENT,
+    LSI_TDS_REFERENCE,
     interpolate_temperature_factor,
 )
 
@@ -135,6 +138,38 @@ def calculate_calcium_factor(calcium_hardness: float) -> float:
     if calcium_hardness <= 0:
         raise ValueError("Calcium hardness must be greater than 0")
     return math.log10(calcium_hardness) - LSI_CALCIUM_OFFSET
+
+
+def calculate_tds_factor(tds: float) -> float:
+    """Calculate the total dissolved solids factor, which LSI subtracts.
+
+    Dissolved solids, mostly salt, make calcium carbonate more soluble. The same water is
+    more corrosive when it is salty.
+
+    Formula: TDSF = 12.1 + 0.333 * log10(TDS / 500), and 12.1 below 500 ppm
+
+    At 1000-4000 ppm this is within 0.02 of the table Orenda publishes (12.19 at 1000 ppm,
+    12.35 at 3000 ppm). Below 1000 ppm Orenda uses a flat 12.1.
+    Wojtowicz fitted the slope for 500-5000 ppm; higher values are extrapolated.
+
+    Args:
+        tds: Total dissolved solids in ppm, including salt.
+
+    Returns:
+        TDS factor for LSI calculation.
+
+    Example:
+        >>> round(calculate_tds_factor(3000), 2)
+        12.36
+
+    References:
+        - Wojtowicz, J.A. (1998). "A Revised and Updated Saturation Index Equation".
+          Journal of the Swimming Pool and Spa Industry 3(1), 28-34.
+        - APSP Fact Sheet "Water Balance Indexes" (2017): 12.1 is for about 500 ppm.
+    """
+    return LSI_CONSTANT + LSI_TDS_COEFFICIENT * math.log10(
+        max(tds, LSI_TDS_REFERENCE) / LSI_TDS_REFERENCE
+    )
 
 
 def calculate_ph_buffer_factor(

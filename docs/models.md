@@ -36,7 +36,7 @@ water = WaterChemistry(
 | `cyanuric_acid` | float | 0 | ≥0 | Cyanuric acid (stabilizer) in ppm |
 | `salt` | float | 0 | ≥0 | Salt level in ppm |
 | `borates` | float | 0 | ≥0 | Borate level in ppm |
-| `tds` | float | 1000 | ≥0 | Total dissolved solids in ppm |
+| `tds` | float | 1000 | ≥0 | Total dissolved solids in ppm, including salt |
 
 ### Computed Properties
 

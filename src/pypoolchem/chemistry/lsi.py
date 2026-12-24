@@ -4,13 +4,14 @@ LSI is the traditional water balance formula used by Orenda and others.
 It uses a simpler approach than CSI but is still widely used.
 
 Formula:
-    LSI = pH + TF + CF + AF - 12.1
+    LSI = pH + TF + CF + AF - TDSF
 
 Where:
     pH = measured pH value
     TF = Temperature Factor (from lookup table)
     CF = Calcium Factor = log10(CH as CaCO3) - 0.4
     AF = Alkalinity Factor = log10(Carbonate Alkalinity)
+    TDSF = TDS Factor = 12.1 up to 500 ppm, 12.2 at 1000 ppm, 12.36 at 3000 ppm
 
 LSI Interpretation:
     ≤ -0.31: Aggressive (corrosive water)
@@ -22,11 +23,11 @@ LSI Interpretation:
 import math
 
 from pypoolchem.chemistry.constants import (
-    LSI_CONSTANT,
     get_cya_correction_factor,
 )
 from pypoolchem.chemistry.factors import (
     calculate_calcium_factor,
+    calculate_tds_factor,
     calculate_temperature_factor,
 )
 from pypoolchem.exceptions import CalculationError
@@ -46,7 +47,7 @@ def calculate_lsi(
     calcium_hardness: float | None = None,
     total_alkalinity: float | None = None,
     cyanuric_acid: float = 0,
-    tds: float = 1000,  # noqa: ARG001 - Reserved for future TDS correction
+    tds: float = 1000,
 ) -> float:
     """Calculate the Langelier Saturation Index (LSI).
 
@@ -63,7 +64,8 @@ def calculate_lsi(
         calcium_hardness: Calcium hardness in ppm as CaCO3.
         total_alkalinity: Total alkalinity in ppm as CaCO3.
         cyanuric_acid: Cyanuric acid in ppm (default 0, used for alkalinity correction).
-        tds: Total dissolved solids in ppm (default 1000, currently not used).
+        tds: Total dissolved solids in ppm, including salt (default 1000). With a
+            WaterChemistry object, its salt level is used if that is higher than its TDS.
 
     Returns:
         LSI value. Ideal range is -0.3 to +0.3.
@@ -94,6 +96,8 @@ def calculate_lsi(
         calcium_hardness = water.calcium_hardness
         total_alkalinity = water.total_alkalinity
         cyanuric_acid = water.cyanuric_acid
+        # Salt is part of TDS, so TDS can't be lower. Often only salt is measured.
+        tds = max(water.tds, water.salt)
 
     # Validate required parameters
     if ph is None:
@@ -112,6 +116,7 @@ def calculate_lsi(
         calcium_hardness=calcium_hardness,
         total_alkalinity=total_alkalinity,
         cyanuric_acid=cyanuric_acid,
+        tds=tds,
     )
     if calcium_hardness <= 0:
         raise CalculationError("Calcium hardness must be greater than 0")
@@ -130,7 +135,7 @@ def calculate_lsi(
     af = math.log10(carbonate_alk)  # Alkalinity factor
 
     # Calculate LSI
-    return ph + tf + cf + af - LSI_CONSTANT
+    return ph + tf + cf + af - calculate_tds_factor(tds)
 
 
 def interpret_lsi(lsi: float) -> str:

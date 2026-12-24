@@ -27,7 +27,7 @@ from pypoolchem import (
     calculate_salt_dose,
     predict_effect,
 )
-from pypoolchem.chemistry.factors import calculate_calcium_factor
+from pypoolchem.chemistry.factors import calculate_calcium_factor, calculate_tds_factor
 from pypoolchem.chemistry.fc_cya import calculate_target_fc
 from pypoolchem.dosing.calculator import calculate_water_replacement
 from pypoolchem.dosing.chemicals import ACID_TYPES, CHEMICALS
@@ -415,9 +415,67 @@ class TestOtherReferences:
         assert calculate_calcium_factor(hardness) == pytest.approx(factor, abs=0.05)
 
     def test_lsi_published_example(self):
-        """pH 7.5, 84F, CH 200, TA 100 is the textbook example of balanced water."""
-        lsi = calculate_lsi(ph=7.5, temperature_f=84, calcium_hardness=200, total_alkalinity=100)
+        """pH 7.5, 84F, CH 200, TA 100 is the textbook example of balanced water.
+
+        It uses 12.1, which is for about 500 ppm of dissolved solids.
+        """
+        lsi = calculate_lsi(
+            ph=7.5, temperature_f=84, calcium_hardness=200, total_alkalinity=100, tds=500
+        )
         assert lsi == pytest.approx(0, abs=0.01)
+
+    @pytest.mark.parametrize(
+        ("tds", "factor"),
+        [(0, 12.10), (500, 12.10), (1000, 12.19), (2000, 12.29), (3000, 12.35), (4000, 12.41)],
+    )
+    def test_tds_factor_table(self, tds, factor):
+        """TDS factors match the table published by Orenda.
+
+        https://blog.orendatech.com/langelier-saturation-index
+        """
+        assert calculate_tds_factor(tds) == pytest.approx(factor, abs=0.02)
+
+    @pytest.mark.parametrize(
+        ("tds", "expected"),
+        [(500, 0.22), (1000, 0.13), (2000, 0.03), (3000, -0.03), (4000, -0.08), (5000, -0.11)],
+    )
+    def test_lsi_matches_wojtowicz(self, tds, expected):
+        """LSI agrees with the revised equation in Table 5 of Wojtowicz (1998).
+
+        The table is for 84F. That equation has other temperature and calcium terms, so the
+        difference is larger in cold water.
+        """
+        lsi = calculate_lsi(
+            ph=7.5, temperature_f=84, calcium_hardness=300, total_alkalinity=100, tds=tds
+        )
+        assert lsi == pytest.approx(expected, abs=0.06)
+
+    def test_lsi_matches_orenda_app(self):
+        """The Orenda app shows 0.02 for its published example."""
+        lsi = calculate_lsi(
+            ph=7.6,
+            temperature_f=84,
+            calcium_hardness=300,
+            total_alkalinity=90,
+            cyanuric_acid=60,
+            tds=1000,
+        )
+        assert lsi == pytest.approx(0.02, abs=0.01)
+
+    def test_lsi_counts_salt_as_tds(self):
+        """Salt is part of TDS, so a salt reading alone lowers LSI."""
+        salty = calculate_lsi(make_water(salt=3200))
+        assert salty == calculate_lsi(make_water(tds=3200))
+        assert salty == calculate_lsi(make_water(tds=3200, salt=1000))
+        assert salty < calculate_lsi(make_water()) - 0.15
+
+    @pytest.mark.parametrize("tds", [-1, float("nan"), float("inf")])
+    def test_lsi_rejects_bad_tds(self, tds):
+        """An unusable TDS reading is an error."""
+        with pytest.raises(ValidationError):
+            calculate_lsi(
+                ph=7.5, temperature_f=84, calcium_hardness=300, total_alkalinity=80, tds=tds
+            )
 
     def test_fill_water_above_target(self):
         """Replacing water can't get below the fill water level."""
